@@ -23,7 +23,7 @@ A clean trainer menu for GTA VI story mode on PC (build 1.0.2.1). Press **F4**, 
 > [!IMPORTANT]
 > Close the game and back up your saves first. Money and weapons stay in the save.
 
-Download `NeonTrainer.zip` from [Releases](../../releases/latest).
+Download `NeonTrainer.zip` from [Releases](../../releases).
 
 **In the game folder**
 

@@ -23,7 +23,7 @@ Un menú de trucos limpio para el modo historia de GTA VI en PC (versión 1.0.2.
 > [!IMPORTANT]
 > Cierra el juego y haz antes una copia de tus partidas. El dinero y las armas se quedan en la partida guardada.
 
-Descarga `NeonTrainer.zip` desde [Releases](../../../releases/latest).
+Descarga `NeonTrainer.zip` desde [Releases](../../../releases).
 
 **En la carpeta del juego**
 

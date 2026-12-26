@@ -25,7 +25,7 @@
 > [!IMPORTANT]
 > קודם סוגרים את המשחק ומגבים את השמירות. כסף ונשקים נשארים בשמירה.
 
-מורידים את `NeonTrainer.zip` מ-[Releases](../../../releases/latest).
+מורידים את `NeonTrainer.zip` מ-[Releases](../../../releases).
 
 **בתיקיית המשחק**
 
