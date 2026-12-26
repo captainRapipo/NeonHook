@@ -28,7 +28,7 @@ wait
 run stars_mismatch $stars $three $three $OK --result GET_PLAYER_WANTED_LEVEL=5 --ticks 200 --expect "Asked for 6 stars, the game gave 5" &
 run stars_refused $stars $three $OK --ticks 200 --expect "No stars" --expect "SET_MAX_WANTED_LEVEL(6)" &
 run stars_clear $stars $OK --ticks 5 --expect "Wanted level cleared" --expect-not "VI_RAISE" &
-run cash $stars $DOWN $OK --ticks 60 --expect "toast: Added \$" &
+run cash $stars $DOWN $OK --ticks 60 --expect "called moneyAdd" --expect "toast: Wallet +" &
 run weapons $F4 $DOWN $OK $OK --ticks 3 --expect "called giveWeapon" --expect "weapons given" &
 run spawn $vehicle $OK $DOWN $OK $OK --ticks 3 --expect "called spawnVehicle" &
 run repair_none $vehicle $DOWN $OK --ticks 2 --expect "Not in a vehicle" &

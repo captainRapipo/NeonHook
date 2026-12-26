@@ -16,7 +16,7 @@ PAGES = {
     'Main menu': [('Player>', 'Health, police, money and movement'), ('Weapons>', 'Get weapons, never reload'), ('Vehicle>', 'Spawn, repair and boost'),
                   ('Teleport>', 'Waypoint and story places'), ('World>', 'Weather, time and speed')],
     'Player': [('God mode?', 'Nothing can hurt you'), ('Heal', 'Full health and energy'), ('Never wanted?', 'The police ignore you'),
-               ('Wanted level*', 'Pick 0 to 6 stars, then press Enter'), ('Add $50,000', 'Fills the wallet, the rest goes to the bank'),
+               ('Wanted level*', 'Pick 0 to 6 stars, then press Enter'), ('Add $50,000', 'Wallet first, then the bank'),
                ('Super jump?', 'Jump much higher'), ('Fast run?', 'Run twice as fast'), ('Unlimited stamina?', ''), ('No ragdoll?', ''), ('Invisible?', '')],
 }
 

@@ -111,31 +111,39 @@ void setWanted(int level) {
     else notifyf("Asked for %d stars, the game gave %d", level, now);
 }
 
-// The wallet stops at $20,000 and the game drops the rest of a pay-in, so what doesn't fit goes to the bank, or to the
-// stash when the save has no bank account yet. Each step is measured, not assumed.
+// The wallet stops at $20,000 and the game drops the rest of a pay-in, so the rest goes to the bank as the game's own
+// deposit. The bank has a limit too, $15,000 at first, and the game keeps what is over it as pending until there is room.
+// ViceHook can't read the pending money, so whatever the bank took but doesn't show yet is reported as sent, and never
+// paid a second time elsewhere. The stash is only for a save with no bank account yet.
 constexpr int64_t kCashStep = 50000, kWalletMax = 20000;
-int64_t payIn(int which, int64_t amount) {
-    if (amount <= 0) return 0;
+struct Paid {
+    bool taken;      // the game accepted the pay-in
+    int64_t landed;  // what the balance grew by
+};
+Paid payIn(int which, int64_t amount) {
     const int64_t before = moneyGet(which);
-    if (before < 0) return 0;
-    bool took = false;  // in some frames the game refuses, and takes it on the next
-    for (int i = 0; i < 5 && !took; i++) if (!(took = moneyAdd(which, amount) != FALSE)) WAIT(0);
-    if (!took) return 0;
-    int64_t got = 0;
-    for (int i = 0; i < 20 && got < amount; i++) WAIT(50), got = moneyGet(which) - before;
-    return std::max<int64_t>(got, 0);
+    if (amount <= 0 || before < 0) return {false, 0};
+    bool taken = false;  // in some frames the game refuses, and takes it on the next
+    for (int i = 0; i < 5 && !taken; i++) if (!(taken = moneyAdd(which, amount) != FALSE)) WAIT(0);
+    int64_t landed = 0;
+    for (int i = 0; taken && i < 20 && landed < amount; i++) WAIT(50), landed = moneyGet(which) - before;
+    return {taken, std::clamp<int64_t>(landed, 0, amount)};
 }
 void addCash() {
-    int64_t left = kCashStep;
-    const int64_t wallet = payIn(VH_MONEY_WALLET, std::min(left, kWalletMax - moneyGet(VH_MONEY_WALLET)));
-    left -= wallet;
-    const int64_t bank = payIn(VH_MONEY_CHECKING, left);
-    left -= bank;
-    const int64_t stash = payIn(VH_MONEY_STASH, left);
-    left -= stash;
-    notifyf("Added $%lld: wallet $%lld, bank $%lld, stash $%lld", static_cast<long long>(kCashStep - left),
-            static_cast<long long>(wallet), static_cast<long long>(bank), static_cast<long long>(stash));
-    if (left > 0) notifyf("$%lld did not fit (see ViceHook.log)", static_cast<long long>(left));
+    const auto dollars = [](int64_t n) { return static_cast<long long>(n); };
+    const int64_t has = moneyGet(VH_MONEY_WALLET);
+    if (has < 0) return notifyf("Money can't be read now, nothing was added");
+    const int64_t wallet = payIn(VH_MONEY_WALLET, std::min(kCashStep, kWalletMax - has)).landed;
+    const int64_t rest = kCashStep - wallet;
+    const Paid bank = payIn(VH_MONEY_CHECKING, rest);
+    if (bank.taken) {
+        notifyf("Wallet +$%lld, bank +$%lld", dollars(wallet), dollars(bank.landed));
+        if (bank.landed < rest) notifyf("$%lld is over the bank limit: see Pending in BuckMe", dollars(rest - bank.landed));
+        return;
+    }
+    const int64_t stash = payIn(VH_MONEY_STASH, rest).landed;
+    notifyf("Wallet +$%lld, stash +$%lld (no bank account yet)", dollars(wallet), dollars(stash));
+    if (stash < rest) notifyf("$%lld did not fit", dollars(rest - stash));
 }
 
 // Per-ped toggles are undone on P: when one is switched off, and on the old character after a character switch.
@@ -337,7 +345,7 @@ int buildPlayer() {
         with("Full health and energy", action("Heal", heal)),
         with("The police ignore you", toggle("Never wanted", &S.neverWanted, setNeverWanted)),
         with("Pick 0 to 6 stars, then press Enter", wanted),
-        with("Fills the wallet, the rest goes to the bank", action("Add $50,000", addCash)),
+        with("Wallet first, then the bank", action("Add $50,000", addCash)),
         with("Jump much higher", toggle("Super jump", &S.superJump)),
         with("Run twice as fast", toggle("Fast run", &S.fastRun, [](bool on) { if (!on) PED::SET_PED_MOVE_RATE_OVERRIDE(me(), 1.0f); })),
         with("Sprint and swim without getting tired", toggle("Unlimited stamina", &S.stamina)),
