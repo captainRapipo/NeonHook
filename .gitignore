@@ -1,0 +1,8 @@
+# built files: get them from Releases, or run scripts/build.ps1
+build/
+dist/
+release/
+# not part of the project
+reference-gta5/
+intro.md
+backups/
