@@ -31,30 +31,20 @@
 > [!IMPORTANT]
 > Close the game and back up your saves first. Money and weapons stay in the save.
 
-1. Download `NeonTrainer.zip` from [Releases](../../releases) and open it.
-2. Open your game folder, the one with `game_scarlett_master.exe`.
-3. Rename `amd_fidelityfx_loader_xbox.dll` to `amd_fidelityfx_loader_xbox_original.dll`.
-4. Drag `mods` and `amd_fidelityfx_loader_xbox.dll` from the ZIP into the game folder.
-5. Start the game with your launcher, load a save and press <kbd>F4</kbd>.
+1. Open `NeonTrainer.zip` from [Releases](../../releases).
+2. Drag everything in it into your game folder, the one with `game_scarlett_master.exe`. Choose **Replace** when Windows asks.
+3. Play, and press <kbd>F4</kbd>.
 
-You don't need to create a `mods` folder: it is in the ZIP. The game folder should now look like this:
+That's all. The `mods` folder is already in the ZIP.
 
-```
-game
-├── game_scarlett_master.exe
-├── amd_fidelityfx_loader_xbox.dll            from the ZIP
-├── amd_fidelityfx_loader_xbox_original.dll   the game's own file, renamed
-└── mods                                      from the ZIP
-    ├── ViceHook.dll
-    └── NeonTrainer.asi
-```
+<sub>Windows asks because one small game DLL, <code>amd_fidelityfx_loader_xbox.dll</code>, is replaced by ours, which does the same job and also starts the trainer. Keep a copy of the game's file if you may want it back.</sub>
 
 <details>
 <summary><b>F4 does nothing? Use your launcher's mods folder</b></summary>
 
 <br>
 
-Undo steps 3 and 4. Then put `ViceHook.dll` and `NeonTrainer.asi` here, and create the folder if it is missing:
+Put the ZIP's `mods` folder where your launcher looks for it:
 
 | Launcher | Mods folder |
 |---|---|
@@ -74,7 +64,7 @@ Undo steps 3 and 4. Then put `ViceHook.dll` and `NeonTrainer.asi` here, and crea
 
 <br>
 
-Delete `ViceHook.dll` and `NeonTrainer.asi` from `mods`, delete our `amd_fidelityfx_loader_xbox.dll`, and give the original file its name back.
+Delete `ViceHook.dll` and `NeonTrainer.asi` from `mods`. The replaced DLL can stay: without them it only does the game's own job.
 
 </details>
 
@@ -108,7 +98,7 @@ flowchart LR
     E -->|calls the game's functions| B
 ```
 
-- **The loader** takes the place of a small DLL the game always loads. It starts ViceHook and passes the graphics calls on to the original file. If your launcher already loaded ViceHook, it won't load it again.
+- **The loader** takes the place of a small DLL the game always loads. It starts ViceHook and passes the graphics calls on, as the original does. If your launcher already loaded ViceHook, it won't load it again.
 - **[ViceHook](https://github.com/0x000NULL/vicehook)** by Ethan Aldrich connects plugins to the game, like ScriptHookV does for GTA V.
 - **Neon Trainer** draws the menu and asks the game to do things.
 
