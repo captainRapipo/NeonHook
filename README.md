@@ -85,7 +85,7 @@ Use the same ZIP. We read how each of these launchers loads mods, but **haven't 
 
 <br>
 
-Delete `ViceHook.dll` and `NeonTrainer.asi` from `mods`. If you used the game folder ZIP, put your copy of the game's DLL back too.
+Delete `ViceHook.dll`, `NeonTrainer.asi` and `NeonTrainer.ini` from `mods`. If you used the game folder ZIP, put your copy of the game's DLL back too.
 
 </details>
 
@@ -104,11 +104,12 @@ Delete `ViceHook.dll` and `NeonTrainer.asi` from `mods`. If you used the game fo
 <p align="center"><sub>Previews drawn in the trainer's own sizes and colours, not in-game captures.</sub></p>
 
 > [!NOTE]
-> 🆕 **Coming in 0.1.5, not in the download yet:** Fill up, the car tracker, No police heat and choosing your own menu key. They are in the source here and still need a test in the game.
+> 🆕 **New in 0.1.5:** Fill up, Unlimited focus, the car tracker, No police heat and choosing your own menu key. They pass the simulator checks but haven't been confirmed in the game yet, so back up your save first.
 
 | You want to | Press |
 |---|---|
 | Top up Zombix, adrenaline, ammo and armor at once 🆕 | **Player → Fill up → Fill everything** |
+| Keep time slowed down 🆕 | **Player → Unlimited focus** |
 | Start a six star chase | **Player → Wanted level**, <kbd>→</kbd> six times, <kbd>Enter</kbd> |
 | Add $50,000 | **Player → Add $50,000** |
 | Find your car on the map 🆕 | Sit in it, then **Vehicle → Track this car** |
@@ -120,7 +121,7 @@ Delete `ViceHook.dll` and `NeonTrainer.asi` from `mods`. If you used the game fo
 
 | Menu | Inside |
 |---|---|
-| **Player** | God mode, heal, fill up (Zombix to 5, adrenaline to 3, ammo, armor if you wear body armor, focus), never wanted, 0 to 6 stars, no police heat after the stars, super jump, fast run, unlimited stamina, no ragdoll, invisible |
+| **Player** | God mode, heal, fill up (Zombix to 5, adrenaline to 3, ammo, armor if you wear body armor, focus), never wanted, 0 to 6 stars, no police heat after the stars, super jump, fast run, unlimited stamina, unlimited focus, no ragdoll, invisible |
 | **Money** | $50,000 on every press |
 | **Vehicles** | Spawn any vehicle by type, a tracker on the map for spawned cars or your own, repair and clean, flip, make it indestructible, boost keys |
 | **Weapons** | Everything at once, by type or one by one, and no reload |
@@ -170,7 +171,7 @@ Early version. This is what the game's log shows from vodka-continued 1.1.5 with
 | ✅ | The trainer loads and its menu works |
 | ✅ | One press added $50,000: $20,000 to the wallet and $30,000 to the bank |
 | 🟡 | All weapons: the game kept 30 of 96 |
-| 🟡 | The smaller menu of 0.1.4 passes the same checks as before, but is new: the results above are from 0.1.3 |
+| 🟡 | These results are from 0.1.3. The smaller menu and everything new in 0.1.5 came after it |
 | ⬜ | Everything else passes in ViceHook's simulator, but hasn't been confirmed in the game yet |
 
 **Antivirus warning?** Mods that load into a game can look suspicious to it. The source is here, and you can build it yourself.
@@ -190,6 +191,15 @@ pwsh -File scripts/build.ps1
 
 </details>
 
+## 💜 Thanks
+
+| | |
+|---|---|
+| [ViceHook](https://github.com/0x000NULL/vicehook) by Ethan Aldrich | Connects the trainer to the game. Included, MIT |
+| [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and contributors | The way to fill Zombix and adrenaline, and what we know about armor and six stars. MIT |
+| [PortWatch VI](https://portwatch-vi.xyz/) | Follows all the launchers |
+| Everyone who tests it | Tell us what works and what doesn't in an [issue](../../issues) |
+
 ---
 
-<sub>Fan-made, for offline story mode. It has no game files, does not help anyone get the game, and is not connected to Rockstar Games or Take-Two. ViceHook is included under the MIT licence; its licences are in <code>third_party/vicehook</code>. Filling Zombix and adrenaline uses a method from <a href="https://github.com/ACDevkit/Kerosene">Kerosene</a> (MIT, <code>third_party/kerosene</code>).</sub>
+<sub>Fan-made, for offline story mode. It has no game files, does not help anyone get the game, and is not connected to Rockstar Games or Take-Two. Licences of the projects it uses are in <code>third_party</code>.</sub>

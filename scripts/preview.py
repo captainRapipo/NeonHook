@@ -18,7 +18,7 @@ PAGES = {
                   ('Teleport>', 'Waypoint and story places'), ('World>', 'Weather, time and speed')],
     'Player': [('God mode?', 'Nothing can hurt you'), ('Heal', 'Full health and energy'), ('Fill up>', 'Zombix, adrenaline, ammo, armor'), ('Never wanted?', 'The police ignore you'),
                ('Wanted level*', 'Pick 0 to 6 stars, then press Enter'), ('No police heat?', 'No search area after the stars'), ('Add $50,000', 'Wallet first, then the bank'),
-               ('Super jump?', 'Jump much higher'), ('Fast run?', 'Run twice as fast'), ('Unlimited stamina?', ''), ('No ragdoll?', ''), ('Invisible?', '')],
+               ('Super jump?', 'Jump much higher'), ('Fast run?', 'Run twice as fast'), ('Unlimited stamina?', ''), ('Unlimited focus?', 'Slow time down for as long as you like'), ('No ragdoll?', ''), ('Invisible?', '')],
     'Fill up': [('Fill everything', 'Health and all of the below'), ('Fill Zombix', 'Up to 5, the most you can carry'), ('Fill adrenaline', 'Up to 3, the most you can carry'),
                 ('Fill ammo', 'For every gun you have'), ('Fill armor', 'Wear body armor first'), ('Fill focus', 'The bar that slows time down')],
     'Weapons': [('Give all weapons', 'Every weapon in the list below'), ('No reload?', 'The clip never runs out')] + [(n + '>', '') for n in GROUPS],
@@ -73,7 +73,7 @@ hero = Image.open(shot).convert('RGB').resize((1920, 1080)); m = menu('Player', 
 # One picture of each menu, at twice the size, all with the same height
 back = Image.open(shot).convert('RGB').resize((5760, 3240)).crop((0, 0, 1200, 1290))
 for name, state in {'fill': ('Fill up', 0), 'player': ('Player', 4, G, 6), 'vehicle': ('Vehicle', 1, ('Indestructible vehicle',)),
-                    'weapons': ('Weapons', 0, ('No reload',)), 'weather': ('Weather', 12), 'menu': ('Neon Trainer', 0)}.items():
+                    'weapons': ('Weapons', 0, ('No reload',)), 'focus': ('Player', 10, ('God mode', 'Unlimited stamina', 'Unlimited focus'), 0), 'weather': ('Weather', 12), 'menu': ('Neon Trainer', 0)}.items():
     im = back.copy(); m = menu(*state, big=True); im.paste(m, (0, 0), m); im.resize((800, 860), Image.LANCZOS).save(f'{out}/example-{name}.jpg', quality=88)
 
 steps = [(None, None, .8), (('Neon Trainer', 0), 'F4', 1.3), (('Player', 0), 'Enter', 1.0), (('Player', 0, G), 'Enter', 1.2)]

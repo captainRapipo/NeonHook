@@ -16,7 +16,7 @@ run load --expect "toast: Neon Trainer loaded" &
 run open $F4 --expect "text: Neon Trainer" --expect "text: Health, police, money and movement" &
 run closed --expect-not "text: Neon Trainer" &
 run closes $F4 $BACK --ticks 1 --expect "text: Neon Trainer" &
-run scroll $player $UP --ticks 2 --expect "text: Invisible" --expect "text: 12 / 12" &
+run scroll $player $UP --ticks 2 --expect "text: Invisible" --expect "text: 13 / 13" &
 run god_on $player $OK --ticks 2 --expect "SET_ENTITY_INVINCIBLE(7, 0, 1" &
 run god_off $player $OK $OK --expect "SET_ENTITY_INVINCIBLE(7, 0, 0" &
 run heal $player $DOWN $OK --ticks 2 --expect "SET_ENTITY_HEALTH(7, 0, 200," --expect "toast: Healed" &
@@ -33,12 +33,14 @@ run heat_stars $stars $DOWN $OK --result GET_PLAYER_WANTED_LEVEL=3 --ticks 20 --
 run cash $stars $DOWN $DOWN $OK --ticks 60 --expect "called moneyAdd" --expect "toast: Wallet +" &
 run zombix $fill $DOWN $OK --ticks 30 --expect "called itemCount" --expect "Zombix: needs game version 1.0.2.1" &
 run adrenaline $fill $DOWN $DOWN $OK --ticks 5 --expect "called itemCount" --expect "Adrenaline: needs game version 1.0.2.1" &
-run ammo_none $fill $DOWN $DOWN $DOWN $OK --ticks 5 --expect "Ammo: no gun to fill" --expect-not "SET_PED_AMMO_BY_TYPE" &
-run ammo $fill $DOWN $DOWN $DOWN $OK --result HAS_PED_GOT_WEAPON=1 --result GET_PED_AMMO_TYPE_FROM_WEAPON=5 --ticks 5 --expect "toast: Ammo: " &
+run ammo_none $fill $DOWN $DOWN $DOWN $OK --ticks 30 --expect "Ammo: no gun to fill" --expect-not "SET_PED_AMMO_BY_TYPE" &
+run ammo $fill $DOWN $DOWN $DOWN $OK --result HAS_PED_GOT_WEAPON=1 --result GET_PED_AMMO_TYPE_FROM_WEAPON=5 --ticks 30 --expect "toast: Ammo: " &
 run armor_none $fill $DOWN $DOWN $DOWN $DOWN $OK --ticks 60 --expect "Armor: put on body armor first" --expect-not "VI_SET_PED_VITAL" &
 run armor $fill $DOWN $DOWN $DOWN $DOWN $OK --result VI_GET_PED_VITAL_MAX=150.0 --ticks 20 --expect "VI_SET_PED_VITAL(7, 0, " --expect "Armor: full" &
 run focus $fill $UP $OK --result IS_SPECIAL_ABILITY_ENABLED=1 --ticks 5 --expect "VI_CHARGE_SPECIAL_ABILITY" --expect "Focus: full" &
-run fill_all $fill $OK --ticks 120 --expect "toast: Healed" --expect "Ammo: " --expect "Armor: " --expect "Focus: " &
+run focus_on $player $UP $UP $UP $OK --result IS_SPECIAL_ABILITY_ENABLED=1 --ticks 60 --expect "VI_CHARGE_SPECIAL_ABILITY" &
+run focus_locked $player $UP $UP $UP $OK --ticks 60 --expect "IS_SPECIAL_ABILITY_ENABLED" --expect-not "VI_CHARGE_SPECIAL_ABILITY" &
+run fill_all $fill $OK --ticks 120 --expect "SET_ENTITY_HEALTH(7, 0, 200," --expect "Ammo: no gun" --expect "Armor: put on" --expect "Focus: not unlocked" --expect "toast: The rest is full" &
 wait
 run weapons $F4 $DOWN $OK $OK --ticks 3 --expect "called giveWeapon" --expect "weapons given" &
 run track $vehicle $DOWN $OK --result GET_VEHICLE_PED_IS_USING=9 --ticks 2 --expect "called mapMarkerAddForEntity" &

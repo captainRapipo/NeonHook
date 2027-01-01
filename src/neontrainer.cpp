@@ -58,7 +58,7 @@ Entity mover() {  // what moves when the player moves
 
 // ---- State ----------------------------------------------------------------
 struct {
-    bool god, neverWanted, noHeat, noRagdoll, invisible, stamina, fastRun, superJump;
+    bool god, neverWanted, noHeat, noRagdoll, invisible, stamina, focus, fastRun, superJump;
     bool infAmmo;
     bool vehGod, boostKeys;
     bool enterSpawned = true, trackSpawned = true;
@@ -66,13 +66,16 @@ struct {
 } S;
 
 // ---- Player ---------------------------------------------------------------
-void heal() {
+void restoreHealth() {
     Ped p = me();
     ENTITY::SET_ENTITY_HEALTH(p, ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE), Entity{}, FALSE, FALSE);
     for (int i = 0; i < 6; i++) {
         const float max = PED::VI_GET_PED_VITAL_MAX(p, i);
         if (max > 0) PED::VI_SET_PED_VITAL(p, max, i);
     }
+}
+void heal() {
+    restoreHealth();
     notifyf("Healed");
 }
 
@@ -191,33 +194,36 @@ void giveAll() {
 }
 
 // ---- Fill up --------------------------------------------------------------
-// Each of these says what it did in one line, so "Fill everything" can show them all.
 constexpr uint32_t kZombix = 0x2D06662E, kAdrenaline = 0x11B52F05;  // CONSUMABLE_POCKET_PILLS_001, _BULLSHARK_001
 constexpr int kArmour = 1;  // the vital that is the armour; it has a maximum only with body armor on
 
-std::string fillItem(const char* name, uint32_t item, int most) {
-    const std::string label = name;
+struct Filled {
+    bool full;
+    std::string text;
+};
+
+Filled fillItem(const std::string& name, uint32_t item, int most) {
     const int before = itemCount(me(), item);
-    if (before < 0) return label + ": can't be read now";
-    if (before >= most) return label + ": already full";
+    if (before < 0) return {false, name + ": can't be read now"};
+    if (before >= most) return {true, name + ": already full"};
     switch (items::add(me(), item, most - before)) {
-        case items::Result::Unsupported: return label + ": needs game version 1.0.2.1";
-        case items::Result::NotReady: return label + ": not ready, try again in a moment";
-        case items::Result::Refused: return label + ": the game refused";
-        case items::Result::Faulted: return label + ": off until the game restarts";
+        case items::Result::Unsupported: return {false, name + ": needs game version 1.0.2.1"};
+        case items::Result::NotReady: return {false, name + ": not ready, try again in a moment"};
+        case items::Result::Refused: return {false, name + ": the game refused"};
+        case items::Result::Faulted: return {false, name + ": off until the game restarts"};
         case items::Result::Added: break;
     }
     int now = before;
     for (int i = 0; i < 20 && now < most; i++) WAIT(50), now = itemCount(me(), item);  // booked a little later
-    return label + ": " + std::to_string(now) + " of " + std::to_string(most);
+    return {now >= most, name + ": " + std::to_string(now) + " of " + std::to_string(most)};
 }
-std::string fillZombix() { return fillItem("Zombix", kZombix, 5); }
-std::string fillAdrenaline() { return fillItem("Adrenaline", kAdrenaline, 3); }
+Filled fillZombix() { return fillItem("Zombix", kZombix, 5); }
+Filled fillAdrenaline() { return fillItem("Adrenaline", kAdrenaline, 3); }
 
-std::string fillAmmo() {
+Filled fillAmmo() {
     const Ped p = me();
-    int filled = 0;
-    for (const WeaponGroup& g : kWeapons)
+    int guns = 0;
+    for (const WeaponGroup& g : kWeapons) {
         for (int i = 0; i < g.count; i++) {
             const uint32_t gun = g.weapons[i].key;
             if (!WEAPON::HAS_PED_GOT_WEAPON(p, gun, 0, FALSE)) continue;
@@ -226,25 +232,26 @@ std::string fillAmmo() {
             vh::invoke<uint64_t>(0x85DF36CC23E9EDD3ull, p, &most[0], gun);  // GET_MAX_AMMO
             if (!kind || most[0] <= 0) continue;
             WEAPON::SET_PED_AMMO_BY_TYPE(p, kind, most[0], 0);
-            filled++;
+            guns++;
         }
-    WEAPON::_REFILL_AMMO_IN_CURRENT_PED_WEAPON(p);
-    return filled ? "Ammo: full for " + std::to_string(filled) + " weapons" : "Ammo: no gun to fill";
+        WAIT(0);  // one type of weapon a frame, so the game doesn't stutter
+    }
+    WEAPON::_REFILL_AMMO_IN_CURRENT_PED_WEAPON(me());
+    return guns ? Filled{true, "Ammo: full"} : Filled{false, "Ammo: no gun to fill"};
 }
 
-std::string fillArmor() {
+Filled fillArmor() {
     const Ped p = me();
     PED::_0x3A50383585BB93AA(p, static_cast<int>(hashOf("standard_player_armour")));  // the player's armour profile
-    float most = 0;
+    float most = PED::VI_GET_PED_VITAL_MAX(p, kArmour);
     for (int i = 0; i < 15 && !(most > 0); i++) WAIT(50), most = PED::VI_GET_PED_VITAL_MAX(p, kArmour);
-    if (!(most > 0)) return "Armor: put on body armor first";
+    if (!(most > 0)) return {false, "Armor: put on body armor first"};
     PED::VI_SET_PED_VITAL(p, most, kArmour);
-    return "Armor: full";
+    return {true, "Armor: full"};
 }
 
-std::string fillFocus() {
-    const Ped p = me();
-    if (!PLAYER::IS_SPECIAL_ABILITY_ENABLED(p, 0)) return "Focus: not unlocked yet";
+bool chargeFocus(Ped p) {
+    if (!PLAYER::IS_SPECIAL_ABILITY_ENABLED(p, 0)) return false;  // the story hasn't given it yet
     float before = PLAYER::VI_GET_PLAYER_SPECIAL_ABILITY_AMOUNT(p, 0);
     for (int i = 0; i < 8; i++) {  // the game limits how much one charge adds
         PLAYER::VI_CHARGE_SPECIAL_ABILITY(p, 0, 100.0f, TRUE, FALSE);
@@ -252,12 +259,18 @@ std::string fillFocus() {
         if (!(now > before + 0.01f)) break;
         before = now;
     }
-    return "Focus: full";
+    return true;
+}
+Filled fillFocus() {
+    return chargeFocus(me()) ? Filled{true, "Focus: full"} : Filled{false, "Focus: not unlocked yet"};
 }
 
-void fillEverything() {
-    heal();
-    for (auto fill : {fillZombix, fillAdrenaline, fillAmmo, fillArmor, fillFocus}) notifyf("%s", fill().c_str());
+void fillEverything() {  // says only what could not be filled
+    restoreHealth();
+    bool all = true;
+    for (auto fill : {fillZombix, fillAdrenaline, fillAmmo, fillArmor, fillFocus})
+        if (const Filled f = fill(); !f.full) all = false, notifyf("%s", f.text.c_str());
+    notifyf(all ? "Everything is full" : "The rest is full");
 }
 
 // ---- Vehicles -------------------------------------------------------------
@@ -463,7 +476,7 @@ int buildPlayer() {
     static int stars = 0;
     Item wanted = action("Wanted level", [] { setWanted(stars); });
     wanted.stars = &stars;
-    const auto fill = [](std::string (*f)()) { return [f] { notifyf("%s", f().c_str()); }; };
+    const auto fill = [](Filled (*f)()) { return [f] { notifyf("%s", f().text.c_str()); }; };
     const int fillPage = addPage("Fill up", {
         with("Health and all of the below", action("Fill everything", fillEverything)),
         with("Up to 5, the most you can carry", action("Fill Zombix", fill(fillZombix))),
@@ -483,6 +496,7 @@ int buildPlayer() {
         with("Jump much higher", toggle("Super jump", &S.superJump)),
         with("Run twice as fast", toggle("Fast run", &S.fastRun, [](bool on) { if (!on) PED::SET_PED_MOVE_RATE_OVERRIDE(me(), 1.0f); })),
         with("Sprint and swim without getting tired", toggle("Unlimited stamina", &S.stamina)),
+        with("Slow time down for as long as you like", toggle("Unlimited focus", &S.focus, [](bool on) { if (on) chargeFocus(me()); })),
         with("Stay on your feet when hit", toggle("No ragdoll", &S.noRagdoll, [](bool on) { PED::SET_PED_CAN_RAGDOLL(me(), !on); })),
         with("Your character is not drawn", toggle("Invisible", &S.invisible, [](bool on) { ENTITY::SET_ENTITY_VISIBLE(me(), !on); })),
     });
@@ -655,9 +669,8 @@ void navigate(Nav n) {
 }
 
 void handleInput() {
-    std::vector<DWORD> keys;
-    keys.swap(g_keys);
-    for (DWORD k : keys) {
+    for (size_t at = 0; at < g_keys.size(); at++) {  // by index: a press can come in meanwhile
+        const DWORD k = g_keys[at];
         if (k == g_openKey) {
             if (g_path.empty()) g_path = {g_root};
             else g_path.clear();
@@ -667,6 +680,7 @@ void handleInput() {
         navigate(n);
         if (n == UP || n == DOWN || n == PAGE_UP || n == PAGE_DOWN) g_heldKey = k, g_repeatAt = GetTickCount64() + 400;
     }
+    g_keys.clear();
     if (g_heldKey && !keyIsDown(static_cast<int>(g_heldKey))) g_heldKey = 0;
     if (g_heldKey && GetTickCount64() >= g_repeatAt) navigate(navOf(g_heldKey)), g_repeatAt = GetTickCount64() + 90;
     if (!g_path.empty())
@@ -755,19 +769,22 @@ void paint(const Page& p) {
 // The menu is painted into a layer only when something on it changes; every other frame costs one call.
 void draw() {
     static int layer = 0;
-    static std::vector<int> shown;
+    static uint64_t shown;
+    static ULONGLONG nextAspect;
     if (g_path.empty()) return;
-    readAspect();
+    if (const ULONGLONG t = GetTickCount64(); t >= nextAspect) readAspect(), nextAspect = t + 500;
     const Page& p = g_pages[g_path.back()];
-    std::vector<int> now{g_path.back(), p.selected, g_busy, static_cast<int>(g_aspect * 10000)};
+    uint64_t now = 14695981039346656037ull;  // FNV-1a of all that the picture depends on
+    const auto mix = [&now](int v) { now = (now ^ static_cast<uint32_t>(v)) * 1099511628211ull; };
+    mix(g_path.back()), mix(p.selected), mix(g_busy), mix(static_cast<int>(g_aspect * 10000));
     for (const Item& i : p.items)
-        if (i.toggle || i.stars) now.push_back(i.toggle ? *i.toggle : *i.stars);
+        if (i.toggle || i.stars) mix(i.toggle ? *i.toggle : *i.stars);
     if (layer <= 0 || now != shown) {
         layer = layerBegin(std::max(layer, 0));
         paint(p);  // straight to the frame when there is no layer
         if (layer <= 0) return;
         layerEnd();
-        shown = std::move(now);
+        shown = now;
     }
     layerDraw(layer, 0.f, 0.f);
 }
@@ -815,6 +832,7 @@ void applyToggles() {
     if (S.noRagdoll) PED::SET_PED_CAN_RAGDOLL(p, FALSE);
     if (S.invisible) ENTITY::SET_ENTITY_VISIBLE(p, FALSE);
     if (S.stamina) PED::_RESTORE_PED_STAMINA(p, 100.f);
+    if (S.focus) chargeFocus(p);
     if (S.infAmmo) WEAPON::SET_PED_INFINITE_AMMO_CLIP(p, TRUE);
     if (S.vehGod && v.valid()) {
         ENTITY::SET_ENTITY_INVINCIBLE(v, TRUE);

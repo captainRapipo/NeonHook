@@ -1,4 +1,4 @@
-# Original art for the README. Usage: art.py <folder>, writes banner.html, install.html and features.html
+# Original art for the README. Usage: art.py <folder>, writes banner.html, install.html, features.html and whatsnew.html (which shows the menus in ../../media)
 import math,random,sys
 from pathlib import Path
 out=Path(sys.argv[1])
@@ -59,9 +59,9 @@ page('install.html',b+'</g></svg>')
 # six panels
 P='stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"'
 star='M0 -24L7 -8 24 -7 11 4 15 21 0 12 -15 21 -11 4 -24 -7 -7 -8Z'
-cards=[('Player','God mode, super jump, fast run','#e8307f','#8a2be2',''.join(f'<path transform="translate({j*46-8} 0)" d="{star}" fill="#ffd37a"/>' for j in range(6))),
+cards=[('Player','God mode, fill up, unlimited focus','#e8307f','#8a2be2',''.join(f'<path transform="translate({j*46-8} 0)" d="{star}" fill="#ffd37a"/>' for j in range(6))),
 ('Money','$50,000 on every press','#0e8577','#1b4b8f',f'<g transform="translate(2 0)"><rect x="-26" y="-26" width="104" height="56" rx="8" {P}/><circle cx="26" cy="2" r="13" {P}/></g>'),
-('Vehicles','Spawn, repair, flip, boost','#e2562a','#c41e66',f'<path d="M-12 20H-24V4L-8 0 8 -20H48L66 0 88 5V20H76M50 20H14" {P}/><circle cx="1" cy="20" r="12" {P}/><circle cx="63" cy="20" r="12" {P}/>'),
+('Vehicles','Spawn, track, repair, boost','#e2562a','#c41e66',f'<path d="M-12 20H-24V4L-8 0 8 -20H48L66 0 88 5V20H76M50 20H14" {P}/><circle cx="1" cy="20" r="12" {P}/><circle cx="63" cy="20" r="12" {P}/>'),
 ('Weapons','By type or one by one, no reload','#6d3bf0','#c02a8a',f'<circle r="25" {P}/><path d="M0 -36V-14M0 14V36M-36 0H-14M14 0H36" {P}/>'),
 ('Teleport','Waypoint, last spot, story places','#2b6fd0','#5b2486',f'<path d="M0 32C-22 6 -24 0 -24 -8A24 24 0 0 1 24 -8C24 0 22 6 0 32Z" {P}/><circle cy="-8" r="8" {P}/>'),
 ('World','Weather, time, slow motion','#d9731a','#d0256c',f'<circle r="15" {P}/><path d="M0 -36V-27M0 27V36M-36 0H-27M27 0H36M-25 -25L-19 -19M19 19L25 25M-25 25L-19 19M19 -19L25 -25" {P}/>')]
@@ -70,3 +70,12 @@ for i,(h,l,c1,c2,ic) in enumerate(cards):
     x,y=(i%3)*540,(i//3)*290
     f+=f'<linearGradient id="c{i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{c1}"/><stop offset="1" stop-color="{c2}"/></linearGradient><clipPath id="k{i}"><rect width="520" height="270" rx="22"/></clipPath><g transform="translate({x} {y})" clip-path="url(#k{i})"><rect width="520" height="270" fill="url(#c{i})"/><g fill="#0e0726" opacity=".28">{palm(455,290,200,-24,1.0)}</g><g transform="translate(66 72)">{ic}</g><text x="36" y="184" font-family="Bahnschrift" font-weight="700" font-size="48">{h}</text><text x="36" y="228" font-size="26">{l}</text></g>'
 page('features.html',f+'</svg>')
+
+# what is new: three menus from scripts/preview.py
+import base64
+n=start(900)+'<circle cx="1330" cy="90" r="230" fill="url(#sun)" opacity=".5"/><g fill="#0e0726" opacity=".3">'+palm(1500,910,560,-50,1.9)+palm(60,910,420,36,1.5)+'</g>'
+n+='<text x="70" y="108" font-family="Bahnschrift" font-weight="700" font-size="72" fill="url(#t)">New in Neon Trainer 0.1.5</text><text x="70" y="156" font-size="28">For GTA VI story mode on PC</text>'
+for i,(pic,h,l) in enumerate([('fill','Fill up','Zombix, adrenaline, ammo, armor'),('focus','Unlimited focus','Slow time down, no limit'),('vehicle','Car tracker','Your cars on the map')]):
+    x=70+i*500; data=base64.b64encode((Path(__file__).parent.parent/f'media/example-{pic}.jpg').read_bytes()).decode()
+    n+=f'<clipPath id="n{i}"><rect width="460" height="650" rx="20"/></clipPath><g transform="translate({x} 200)" clip-path="url(#n{i})"><rect width="460" height="650" fill="#120a30" fill-opacity=".82"/><image width="460" height="494" href="data:image/jpeg;base64,{data}"/><text x="28" y="558" font-family="Bahnschrift" font-weight="700" font-size="42" fill="url(#t)">{h}</text><text x="28" y="604" font-size="24" fill="#e6d8ff">{l}</text></g>'
+page('whatsnew.html',n+'</g></svg>')

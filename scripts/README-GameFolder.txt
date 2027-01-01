@@ -12,8 +12,11 @@ INSTALL
    as the game's and also starts the trainer.
 3. Play, load your save and press F4.
 
+ANOTHER KEY
+Open mods\NeonTrainer.ini in Notepad and change key=F4, for example to key=Home.
+
 REMOVE
-Delete ViceHook.dll and NeonTrainer.asi from "mods", and put your copy back.
+Delete ViceHook.dll, NeonTrainer.asi and NeonTrainer.ini from "mods", and put your copy back.
 
 MONEY
 Each press adds $50,000: the wallet first, then the bank. What is over the
@@ -21,3 +24,4 @@ bank's limit should wait as Pending in BuckMe.
 
 Early version, offline story mode only.
 Runs on ViceHook by Ethan Aldrich (MIT): github.com/0x000NULL/vicehook
+Filling Zombix and adrenaline uses a method from Kerosene (MIT): github.com/ACDevkit/Kerosene
