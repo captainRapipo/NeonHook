@@ -1,0 +1,21 @@
+name: 💬 Feedback
+description: What worked, what didn't, or what you'd like to see next
+title: "[Feedback] "
+body:
+  - type: dropdown
+    id: result
+    attributes:
+      label: How did it go?
+      options: [Everything I tried works, Some things work, It doesn't work, I have an idea]
+    validations: {required: true}
+  - type: textarea
+    id: details
+    attributes:
+      label: Tell us more
+      placeholder: "For example: Fill up worked, the car tracker didn't show on the map"
+    validations: {required: true}
+  - type: input
+    id: setup
+    attributes:
+      label: Launcher and trainer version
+      placeholder: "For example: VODKA Native, Neon Trainer 0.1.5"

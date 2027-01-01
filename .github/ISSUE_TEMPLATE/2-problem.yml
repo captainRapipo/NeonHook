@@ -1,0 +1,27 @@
+name: 🛠️ Problem
+description: F4 does nothing, an option fails or the game crashes
+title: "[Problem] "
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      placeholder: Which option you pressed, and what the trainer or the game did
+    validations: {required: true}
+  - type: input
+    id: launcher
+    attributes:
+      label: Launcher and renderer
+      placeholder: "For example: VODKA 1.1.5, Native"
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: Neon Trainer version
+      placeholder: 0.1.5
+    validations: {required: true}
+  - type: textarea
+    id: log
+    attributes:
+      label: ViceHook.log
+      description: It is in your mods folder. Remove your Windows user name from it first, as everyone can read this.

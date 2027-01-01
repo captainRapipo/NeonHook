@@ -191,6 +191,12 @@ pwsh -File scripts/build.ps1
 
 </details>
 
+## 💬 Feedback
+
+Tried it? Tell us what works and what doesn't. It takes a minute and needs a free GitHub account.
+
+**[Give feedback](../../issues/new?template=1-feedback.yml)** · **[Report a problem](../../issues/new?template=2-problem.yml)** · **[Ask or chat](../../discussions)**
+
 ## 💜 Thanks
 
 | | |
@@ -198,7 +204,7 @@ pwsh -File scripts/build.ps1
 | [ViceHook](https://github.com/0x000NULL/vicehook) by Ethan Aldrich | Connects the trainer to the game. Included, MIT |
 | [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and contributors | The way to fill Zombix and adrenaline, and what we know about armor and six stars. MIT |
 | [PortWatch VI](https://portwatch-vi.xyz/) | Follows all the launchers |
-| Everyone who tests it | Tell us what works and what doesn't in an [issue](../../issues) |
+| Everyone who tests it | Tell us what works and what doesn't in [Feedback](#-feedback) |
 
 ---
 
