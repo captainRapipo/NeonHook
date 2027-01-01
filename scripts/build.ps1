@@ -1,6 +1,7 @@
 # Builds the trainer and the game-folder loader into dist\, then packs the two ZIPs in release\.
 # -PackOnly packs what is already in dist\.
 # Needs Visual Studio 2022 (or its Build Tools) with the C++ workload.
+#Requires -Version 7
 param([switch]$PackOnly)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
