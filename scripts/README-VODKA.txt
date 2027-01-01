@@ -1,0 +1,23 @@
+NEON TRAINER - GTA VI story mode, PC build 1.0.2.1
+
+Close the game and back up your saves first. Money and weapons stay in the save.
+
+INSTALL (VODKA, Native or Legacy)
+1. Drag the "mods" folder into your VODKA folder, next to vodka-continued.exe.
+2. Play, load your save and press F4. Some keyboards need Fn+F4.
+
+Not the game folder: VODKA's Native renderer doesn't load mods from there.
+
+F4 DOES NOTHING?
+Open mods\ViceHook.log. If it isn't there, "mods" is in the wrong folder or
+native mods are turned off on the launcher's Mods page.
+
+REMOVE
+Delete ViceHook.dll and NeonTrainer.asi from "mods".
+
+MONEY
+Each press adds $50,000: the wallet first, then the bank. What is over the
+bank's limit should wait as Pending in BuckMe.
+
+Early version, offline story mode only.
+Runs on ViceHook by Ethan Aldrich (MIT): github.com/0x000NULL/vicehook
