@@ -42,10 +42,14 @@ run focus_on $player $UP $UP $UP $OK --result IS_SPECIAL_ABILITY_ENABLED=1 --tic
 run focus_locked $player $UP $UP $UP $OK --ticks 60 --expect "IS_SPECIAL_ABILITY_ENABLED" --expect-not "VI_CHARGE_SPECIAL_ABILITY" &
 run fill_all $fill $OK --ticks 120 --expect "SET_ENTITY_HEALTH(7, 0, 200," --expect "Ammo: no gun" --expect "Armor: put on" --expect "Focus: not unlocked" --expect "toast: The rest is full" &
 wait
-run weapons $F4 $DOWN $OK $OK --ticks 3 --expect "called giveWeapon" --expect "weapons given" &
+run weapons $F4 $DOWN $OK $OK --ticks 40 --expect "called giveWeapon" --expect "weapons given" &
 run track $vehicle $DOWN $OK --result GET_VEHICLE_PED_IS_USING=9 --ticks 2 --expect "called mapMarkerAddForEntity" &
 run track_none $vehicle $DOWN $OK --ticks 2 --expect "Not in a vehicle" --expect-not "called mapMarkerAddForEntity" &
 run spawn $vehicle $OK $DOWN $DOWN $OK $OK --ticks 3 --expect "called spawnVehicle" &
+run car_names $vehicle $OK $DOWN $DOWN $OK --ticks 2 --expect "text: Cars: classic" --expect "text: Impaler 6" --expect "text: Enter: select" &
+run boost $vehicle $UP $OK --key 0x69 --result GET_VEHICLE_PED_IS_USING=9 --result GET_FRAME_TIME=0.05 --ticks 5 --expect "SET_VEHICLE_FORWARD_SPEED(9, 0, " &
+run boost_top $vehicle $UP $OK --key 0x69 --result GET_VEHICLE_PED_IS_USING=9 --result GET_FRAME_TIME=0.05 --result GET_ENTITY_SPEED=95.0 --ticks 5 --expect "GET_ENTITY_SPEED" --expect-not "SET_VEHICLE_FORWARD_SPEED" &
+run slow_motion $world $UP $OK --ticks 2 --expect "SET_TIME_SCALE" --expect "toast: Slow motion" &
 run repair_none $vehicle $DOWN $DOWN $DOWN $OK --ticks 2 --expect "Not in a vehicle" &
 run repair $vehicle $DOWN $DOWN $DOWN $OK --result GET_VEHICLE_PED_IS_USING=9 --ticks 2 --expect "SET_VEHICLE_FIXED(9, 0)" &
 run no_waypoint $teleport $OK --ticks 2 --expect "Set a waypoint" &

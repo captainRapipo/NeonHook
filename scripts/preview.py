@@ -12,6 +12,7 @@ PINK, VIOLET, PANEL, WHITE, TEXT, DIM, INK, PICKED, OFF, ON = (0xE8307FFF, 0x6D3
     0xA9A2C0FF, 0x1A1328FF, 0xF6F2FFFF, 0x4A4560FF, 0x1FC2B0FF)
 GROUPS = [g for g in re.findall(r'\{"([^"]+)", kW\d+,', open(f'{os.path.dirname(os.path.abspath(__file__))}/../third_party/vicehook/data/weaponlist.h').read())]
 def rgba(v): return (v >> 24 & 255, v >> 16 & 255, v >> 8 & 255, v & 255)
+HINT = 'Enter: select    Backspace: back'
 # '?' a toggle, '*' the stars, '>' opens a page
 PAGES = {
     'Neon Trainer': [('Player>', 'Health, police, money and movement'), ('Weapons>', 'Get weapons, never reload'), ('Vehicle>', 'Spawn, repair and boost'),
@@ -21,11 +22,14 @@ PAGES = {
                ('Super jump?', 'Jump much higher'), ('Fast run?', 'Run twice as fast'), ('Unlimited stamina?', ''), ('Unlimited focus?', 'Slow time down for as long as you like'), ('No ragdoll?', ''), ('Invisible?', '')],
     'Fill up': [('Fill everything', 'Health and all of the below'), ('Fill Zombix', 'Up to 5, the most you can carry'), ('Fill adrenaline', 'Up to 3, the most you can carry'),
                 ('Fill ammo', 'For every gun you have'), ('Fill armor', 'Wear body armor first'), ('Fill focus', 'The bar that slows time down')],
-    'Weapons': [('Give all weapons', 'Every weapon in the list below'), ('No reload?', 'The clip never runs out')] + [(n + '>', '') for n in GROUPS],
+    'Weapons': [('Give all weapons', 'Every weapon in the list below'), ('No reload?', 'The clip never runs out')] + [(n + '>', HINT) for n in GROUPS],
     'Vehicle': [('Spawn vehicle>', 'Every vehicle, by type'), ('Track this car', 'Your car on the map, on or off'), ('Remove all trackers', 'Take all car icons off the map'),
                 ('Repair and clean', 'Like new, inside and out'), ('Flip upright', 'Back on its wheels'), ('Indestructible vehicle?', 'No dents, no flat tyres'),
                 ('Boost keys (Num 9 / Num 3)?', 'Hold Num 9 to speed up, Num 3 stops')],
-    'Weather': [(n, '') for n in ('Let the game choose', 'Sunny', 'Clear and hot', 'Cloudy', 'Overcast', 'Dark overcast', 'Mist', 'Fog', 'Drizzle', 'Rain', 'Shower', 'Thunder', 'Thunderstorm', 'Hurricane', 'Sandstorm')],
+    'Spawn vehicle': [('Enter spawned vehicle?', 'Sit in it as soon as it appears'), ('Tracker on spawned cars?', 'A car icon on the map follows it')] + [(f'Cars: {n}>', HINT) for n in
+                ('classic', 'compact', 'convertible', 'coupe', 'custom', 'electric', 'hyper', 'luxury', 'muscle', 'off-road', 'pickup', 'sedan', 'sport', 'sport-classic', 'super', 'suv')] + [('', '')] * 29,
+    'Cars: pickup': [(n, HINT) for n in ('Bison', 'Bison 1800', 'Bison 3800', 'Bison 900', 'Bobcatxl', 'Caracara 4x4', 'Contender', 'Crawler', 'Declasse 500', 'Ganado', 'Kamacho', 'Montagnepu', 'Picador', 'Rancher')] + [('', '')] * 9,
+    'Weather': [(n, HINT) for n in ('Let the game choose', 'Sunny', 'Clear and hot', 'Cloudy', 'Overcast', 'Dark overcast', 'Mist', 'Fog', 'Drizzle', 'Rain', 'Shower', 'Thunder', 'Thunderstorm', 'Hurricane', 'Sandstorm')],
 }
 
 def menu(page, sel, on=(), stars=0, big=False):
@@ -44,7 +48,7 @@ def menu(page, sel, on=(), stars=0, big=False):
     text(page, left+pad, top+8, 23, WHITE)
     text(f'{sel+1} / {count}', right, top+15, 14, WHITE, 'ra')
     for n in range(rows):
-        i = first + n; name = items[i][0]; kind = name[-1] if name[-1] in '>?*' else ''; name = name.rstrip('>?*')
+        i = first + n; name = items[i][0]; kind = name[-1] if name[-1:] and name[-1] in '>?*' else ''; name = name.rstrip('>?*')
         y = lst + rowh * n; mid = y + rowh / 2; s = i == sel
         if s: box(left+gap, y, width-2*gap, rowh, PICKED, 7)
         text(name, left+pad, mid-12, 17, INK if s else TEXT)
@@ -73,7 +77,7 @@ hero = Image.open(shot).convert('RGB').resize((1920, 1080)); m = menu('Player', 
 # One picture of each menu, at twice the size, all with the same height
 back = Image.open(shot).convert('RGB').resize((5760, 3240)).crop((0, 0, 1200, 1290))
 for name, state in {'fill': ('Fill up', 0), 'player': ('Player', 4, G, 6), 'vehicle': ('Vehicle', 1, ('Indestructible vehicle',)),
-                    'weapons': ('Weapons', 0, ('No reload',)), 'focus': ('Player', 10, ('God mode', 'Unlimited stamina', 'Unlimited focus'), 0), 'weather': ('Weather', 12), 'menu': ('Neon Trainer', 0)}.items():
+                    'weapons': ('Weapons', 0, ('No reload',)), 'focus': ('Player', 10, ('God mode', 'Unlimited stamina', 'Unlimited focus'), 0), 'weather': ('Weather', 12), 'spawn': ('Spawn vehicle', 2, ('Enter spawned vehicle', 'Tracker on spawned cars')), 'cars': ('Cars: pickup', 5), 'menu': ('Neon Trainer', 0)}.items():
     im = back.copy(); m = menu(*state, big=True); im.paste(m, (0, 0), m); im.resize((800, 860), Image.LANCZOS).save(f'{out}/example-{name}.jpg', quality=88)
 
 steps = [(None, None, .8), (('Neon Trainer', 0), 'F4', 1.3), (('Player', 0), 'Enter', 1.0), (('Player', 0, G), 'Enter', 1.2)]

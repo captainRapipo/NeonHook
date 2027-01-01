@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 #include <functional>
 #include <limits>
 #include <string>
@@ -189,6 +190,7 @@ void giveAll() {
     for (const WeaponGroup& g : kWeapons) {
         if (!g.every) continue;
         for (int i = 0; i < g.count; i++, all++) gave += giveWeapon(me(), g.weapons[i].key) != FALSE;
+        WAIT(0);  // one type a frame, so the game doesn't stutter
     }
     notifyf("%d of %d weapons given", gave, all);
 }
@@ -316,15 +318,37 @@ void dropLostTrackers() {  // a marker stays behind when its car is gone
         }
 }
 
+// The list has the game's model names ("bison1800"): "Bison 1800" reads better
+std::string vehicleName(const SpawnModel& m) {
+    std::string s = m.label();
+    const size_t digit = s.find_first_of("0123456789");
+    const size_t letters = digit == std::string::npos ? s.size() : digit;
+    const auto upper = [&s](size_t i) { if (s[i] >= 'a' && s[i] <= 'z') s[i] -= 'a' - 'A'; };
+    for (const char* abbreviation : {"apc", "bmx", "dzy", "fcr", "fr", "mb"})
+        if (s.compare(0, letters, abbreviation) == 0)
+            for (size_t i = 0; i < letters; i++) upper(i);
+    upper(0);
+    if (letters > 0 && letters < s.size()) s.insert(letters, " ");
+    return s;
+}
+
+std::string groupName(const std::string& title) {
+    if (title == "Flyers") return "Planes and helicopters";
+    if (title == "Bicycles-scooters-mobility") return "Bicycles and scooters";
+    for (const char* kind : {"Cars ", "Boats "})
+        if (const size_t n = strlen(kind); title.compare(0, n, kind) == 0) return title.substr(0, n - 1) + ": " + title.substr(n);
+    return title;
+}
+
 void spawnCar(const SpawnModel& m) {
     const Entity from = mover();
     const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(from, vec(0, 6.f, 0.5f));
     Vehicle v{};
     if (!spawnVehicle(m.key, at, ENTITY::GET_ENTITY_HEADING(from), &v))
-        return notifyf("The game refused %s (see ViceHook.log)", m.label());
+        return notifyf("The game refused %s (see ViceHook.log)", vehicleName(m).c_str());
     if (S.trackSpawned) track(v);
     if (S.enterSpawned) PED::SET_PED_INTO_VEHICLE(me(), v, -1);
-    notifyf("Spawned %s", m.label());
+    notifyf("Spawned %s", vehicleName(m).c_str());
 }
 
 // Runs F on the player's vehicle, or says there is none.
@@ -436,7 +460,7 @@ struct Item {
     std::function<void(bool)> changed;  // after a toggle flips
     int page = -1;                      // opens this page
     int* stars = nullptr;               // left and right change it, select runs the action with it
-    const char* help = "";              // one line at the foot of the menu while selected
+    const char* help = "Enter: select    Backspace: back";  // one line at the foot of the menu while selected
 };
 struct Page {
     std::string title;
@@ -521,14 +545,18 @@ int buildWeapons() {
 int buildVehicles() {
     std::vector<Item> groups{with("Sit in it as soon as it appears", toggle("Enter spawned vehicle", &S.enterSpawned)),
                              with("A car icon on the map follows it", toggle("Tracker on spawned cars", &S.trackSpawned))};
-    for (int g = 0; g < kVehicles.count; g++) {
-        const SpawnGroup& group = kVehicles.groups[g];
-        std::vector<Item> cars;
-        for (int i = 0; i < group.count; i++) {
-            const SpawnModel& m = group.models[i];
-            cars.push_back(action(m.label(), [&m] { spawnCar(m); }));
+    for (const bool wantCars : {true, false}) {  // the cars first, then the rest
+        for (int g = 0; g < kVehicles.count; g++) {
+            const SpawnGroup& group = kVehicles.groups[g];
+            const std::string title = groupName(group.title);
+            if ((title.compare(0, 5, "Cars:") == 0) != wantCars) continue;
+            std::vector<Item> models;
+            for (int i = 0; i < group.count; i++) {
+                const SpawnModel& m = group.models[i];
+                models.push_back(action(vehicleName(m), [&m] { spawnCar(m); }));
+            }
+            groups.push_back(link(title, addPage(title, models)));
         }
-        groups.push_back(link(group.title, addPage(group.title, cars)));
     }
     const int spawnPage = addPage("Spawn vehicle", groups);
     return addPage("Vehicle", {
@@ -564,10 +592,10 @@ int buildWorld() {
     const int weatherPage = addPage("Weather", weather);
     return addPage("World", {
         with("Sun, rain, fog, hurricane", link("Weather", weatherPage)),
-        action("One hour later", [] { addHours(1); }),
-        action("One hour earlier", [] { addHours(-1); }),
-        action("Normal speed", [] { MISC::SET_TIME_SCALE(1.0f); }),
-        action("Slow motion", [] { MISC::SET_TIME_SCALE(0.4f); }),
+        with("Move the clock forward", action("One hour later", [] { addHours(1); })),
+        with("Move the clock back", action("One hour earlier", [] { addHours(-1); })),
+        with("Turn slow motion off", action("Normal speed", [] { MISC::SET_TIME_SCALE(1.0f); notifyf("Normal speed"); })),
+        with("Everything moves slower", action("Slow motion", [] { MISC::SET_TIME_SCALE(0.4f); notifyf("Slow motion"); })),
     });
 }
 
@@ -615,7 +643,8 @@ void readOpenKey() {
     const struct {
         const wchar_t* name;
         DWORD key;
-    } named[] = {{L"Insert", VK_INSERT}, {L"Delete", VK_DELETE}, {L"Home", VK_HOME}, {L"End", VK_END}, {L"PageUp", VK_PRIOR}, {L"PageDown", VK_NEXT}};
+    } named[] = {  // not Insert: ViceHook reloads the plugins with it
+        {L"Delete", VK_DELETE}, {L"Home", VK_HOME}, {L"End", VK_END}, {L"PageUp", VK_PRIOR}, {L"PageDown", VK_NEXT}};
     DWORD key = 0;
     for (const auto& k : named)
         if (!_wcsicmp(text, k.name)) key = k.key;
@@ -818,7 +847,10 @@ void applyToggles() {
         lastVehicle = v;
     }
     if (S.boostKeys && v.valid()) {
-        if (keyIsDown(VK_NUMPAD9)) VEHICLE::SET_VEHICLE_FORWARD_SPEED(v, std::min(ENTITY::GET_ENTITY_SPEED(v) + 0.6f, 90.f), FALSE);
+        if (keyIsDown(VK_NUMPAD9)) {  // by time, not by frame: the same push at any frame rate
+            const float speed = ENTITY::GET_ENTITY_SPEED(v), gain = 36.f * std::clamp(MISC::GET_FRAME_TIME(), 0.f, 0.1f);
+            if (speed < 90.f) VEHICLE::SET_VEHICLE_FORWARD_SPEED(v, std::min(speed + gain, 90.f), FALSE);
+        }
         if (keyIsDown(VK_NUMPAD3)) VEHICLE::SET_VEHICLE_FORWARD_SPEED(v, 0.f, FALSE);
     }
 

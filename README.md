@@ -72,7 +72,7 @@ Use the same ZIP. We read how each of these launchers loads mods, but **haven't 
 | Nerr | The same as larp, with **Load local DLL and ASI mods** turned on | |
 | Another one | See [ViceHook's launcher list](https://github.com/0x000NULL/vicehook/blob/main/docs/wiki/launchers.md) | |
 
-**F4 is taken?** Put `NeonTrainer.ini` beside `NeonTrainer.asi`, open it in Notepad and change `key=F4`, for example to `key=Home`.
+**F4 is taken?** Put `NeonTrainer.ini` beside `NeonTrainer.asi`, open it in Notepad and change `key=F4`, for example to `key=Home`. Insert won't work: ViceHook uses it itself.
 
 **No mods folder in your launcher?** `NeonTrainer-GameFolder.zip` goes into the game folder instead. It replaces one small game DLL, `amd_fidelityfx_loader_xbox.dll`, with ours, so keep a copy of the game's file. It only works in launchers that load the game's own DLLs.
 
@@ -100,11 +100,15 @@ Delete `ViceHook.dll`, `NeonTrainer.asi` and `NeonTrainer.ini` from `mods`. If y
 | <img src="media/example-menu.jpg" alt="Main menu: Player, Weapons, Vehicle, Teleport, World" width="270"> | <img src="media/example-player.jpg" alt="Player menu with god mode on and six stars picked" width="270"> | <img src="media/example-fill.jpg" alt="Fill up menu: everything, Zombix, adrenaline, ammo, armor, focus" width="270"> |
 | **Vehicle** 🆕 | **Weapons** | **Weather** |
 | <img src="media/example-vehicle.jpg" alt="Vehicle menu with Track this car selected" width="270"> | <img src="media/example-weapons.jpg" alt="Weapons menu with no reload on and the weapon types" width="270"> | <img src="media/example-weather.jpg" alt="Weather menu with thunderstorm selected" width="270"> |
+| **Spawn vehicle** 🔧 | **Pickups** 🔧 | **Unlimited focus** 🆕 |
+| <img src="media/example-spawn.jpg" alt="Spawn vehicle menu with the car types first" width="270"> | <img src="media/example-cars.jpg" alt="A list of pickups with readable names" width="270"> | <img src="media/example-focus.jpg" alt="Player menu with unlimited focus on" width="270"> |
 
 <p align="center"><sub>Previews drawn in the trainer's own sizes and colours, not in-game captures.</sub></p>
 
 > [!NOTE]
-> 🆕 **New in 0.1.5:** Fill up, Unlimited focus, the car tracker, No police heat and choosing your own menu key. They pass the simulator checks but haven't been confirmed in the game yet, so back up your save first.
+> 🆕 **New in 0.1.5:** Fill up, Unlimited focus, the car tracker, No police heat and choosing your own menu key. Most of it passes the simulator checks but isn't confirmed in the game yet, so back up your save first.
+>
+> 🔧 **0.1.6** tidies up: readable vehicle names with the cars first, the same boost at any frame rate, and a smoother Give all weapons.
 
 | You want to | Press |
 |---|---|
@@ -171,7 +175,8 @@ Early version. This is what the game's log shows from vodka-continued 1.1.5 with
 | ✅ | The trainer loads and its menu works |
 | ✅ | One press added $50,000: $20,000 to the wallet and $30,000 to the bank |
 | 🟡 | All weapons: the game kept 30 of 96 |
-| 🟡 | These results are from 0.1.3. The smaller menu and everything new in 0.1.5 came after it |
+| ✅ | No police heat cleared the police search (0.1.5) |
+| 🟡 | The money and weapon results are from 0.1.3 |
 | ⬜ | Everything else passes in ViceHook's simulator, but hasn't been confirmed in the game yet |
 
 **Antivirus warning?** Mods that load into a game can look suspicious to it. The source is here, and you can build it yourself.
