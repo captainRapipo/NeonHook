@@ -1,7 +1,7 @@
 <p align="center"><img src="media/banner.png" alt="Neon Trainer: a clean story mode trainer for GTA VI on PC, for VODKA Native and Legacy"></p>
 
 <p align="center">
-  <a href="../../releases"><img src="https://img.shields.io/badge/Download-for_VODKA-E8307F?style=for-the-badge" alt="Download"></a>
+  <a href="https://github.com/captainRapipo/NeonHook/releases"><img src="https://img.shields.io/badge/Download-for_VODKA-E8307F?style=for-the-badge" alt="Download"></a>
   <img src="https://img.shields.io/badge/VODKA-Native_%2B_Legacy-FF7A3D?style=for-the-badge" alt="VODKA Native and Legacy">
   <img src="https://img.shields.io/badge/Game_build-1.0.2.1-6D3BF0?style=for-the-badge" alt="Game build 1.0.2.1">
   <img src="https://img.shields.io/badge/Offline-story_mode_only-1A1147?style=for-the-badge" alt="Offline, story mode only">
@@ -17,7 +17,7 @@
 > [!IMPORTANT]
 > Close the game and back up your saves first. Money and weapons stay in the save.
 
-1. Open **`NeonTrainer-VODKA.zip`** from [Releases](../../releases).
+1. Open **`NeonTrainer-VODKA.zip`** from [Releases](https://github.com/captainRapipo/NeonHook/releases).
 2. Drag its `mods` folder into your VODKA folder, next to `vodka-continued.exe`.
 3. Play, load your save and press <kbd>F4</kbd>. Some keyboards need <kbd>Fn</kbd> + <kbd>F4</kbd>.
 
@@ -195,7 +195,7 @@ pwsh -File scripts/build.ps1
 
 Tried it? Tell us what works and what doesn't. It takes a minute and needs a free GitHub account.
 
-**[Give feedback](../../issues/new?template=1-feedback.yml)** · **[Report a problem](../../issues/new?template=2-problem.yml)** · **[Ask or chat](../../discussions)**
+**[Give feedback](https://github.com/captainRapipo/NeonHook/issues/new?template=1-feedback.yml)** · **[Report a problem](https://github.com/captainRapipo/NeonHook/issues/new?template=2-problem.yml)** · **[Ask or chat](https://github.com/captainRapipo/NeonHook/discussions)**
 
 ## 💜 Thanks
 
