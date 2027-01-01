@@ -424,7 +424,7 @@ int g_root;
 void buildMenu() {
     const int player = buildPlayer(), weapons = buildWeapons(), vehicles = buildVehicles(), teleport = buildTeleport(),
               world = buildWorld();
-    g_root = addPage("Main menu", {
+    g_root = addPage("Neon Trainer", {
         with("Health, police, money and movement", link("Player", player)),
         with("Get weapons, never reload", link("Weapons", weapons)),
         with("Spawn, repair and boost", link("Vehicle", vehicles)),
@@ -511,7 +511,7 @@ void handleInput() {
 }
 
 // ---- Drawing --------------------------------------------------------------
-// Sizes are pixels of a 1080-high window; design/preview.py draws the same ones.
+// Sizes are pixels of a 1080-high window; scripts/preview.py draws the same ones.
 float g_aspect = 16.f / 9.f;
 float X(float px) { return px / 1080.f / g_aspect; }
 float Y(float px) { return px / 1080.f; }
@@ -544,56 +544,69 @@ constexpr uint32_t kPink = 0xE8307FFF, kViolet = 0x6D3BF0FF, kPanel = 0x0F0C1AE6
                    kDim = 0xA9A2C0FF, kInk = 0x1A1328FF, kPicked = 0xF6F2FFFF, kOff = 0x4A4560FF, kOn = 0x1FC2B0FF;
 
 void drawToggle(float right, float mid, bool on) {
-    rounded(right - 46, mid - 13, 46, 26, 13, on ? kOn : kOff);
-    rounded(right - (on ? 23.f : 43.f), mid - 10, 20, 20, 10, kWhite);
+    rounded(right - 32, mid - 9, 32, 18, 9, on ? kOn : kOff);
+    rounded(right - (on ? 16.f : 30.f), mid - 7, 14, 14, 7, kWhite);
 }
 
 void drawStars(float right, float mid, int stars, bool picked) {
     for (int n = 0; n < kMaxStars; n++)
-        star(right - 12 - 29 * static_cast<float>(kMaxStars - 1 - n), mid, 12,
+        star(right - 8 - 19 * static_cast<float>(kMaxStars - 1 - n), mid, 8,
              n < stars ? (picked ? kPink : kWhite) : (picked ? 0x1A132830 : kOff));
 }
 
-void draw() {
-    if (g_path.empty()) return;
-    readAspect();
-    const Page& p = g_pages[g_path.back()];
+void paint(const Page& p) {
     const int count = static_cast<int>(p.items.size()), rows = std::min(count, kRows);
     const int first = std::clamp(p.selected - kRows / 2, 0, count - rows);
-    const float left = 72, top = 130, width = 480, banner = 104, gap = 10, rowH = 54, foot = 80, pad = 28, round = 14;
+    const float left = 40, top = 48, width = 320, banner = 46, gap = 6, rowH = 34, foot = 32, pad = 18, round = 10;
     const float right = left + width - pad, list = top + banner + gap, listH = rowH * static_cast<float>(rows);
 
     rounded(left, top, width, banner + gap + listH + gap + foot, round, kPanel);
     drawGradient(X(left), Y(top), X(width), Y(banner), kPink, kViolet, 1, Y(round), 0.f);
     drawGradient(X(left), Y(top + banner - round), X(width), Y(round), kPink, kViolet, 1, 0.f, 0.f);  // square at the bottom
-    drawText("Neon Trainer", X(left + pad), Y(top + 18), Y(17), kWhite, 0);
-    drawText(p.title.c_str(), X(left + pad), Y(top + 40), Y(38), kWhite, 0);
+    drawText(p.title.c_str(), X(left + pad), Y(top + 8), Y(23), kWhite, 0);
     char pos[32];
     snprintf(pos, sizeof(pos), "%d / %d", p.selected + 1, count);
-    drawText(pos, X(right), Y(top + 58), Y(18), kWhite, 2);
+    drawText(pos, X(right), Y(top + 15), Y(14), kWhite, 2);
 
     for (int i = first; i < first + rows; i++) {
         const Item& it = p.items[i];
         const bool picked = i == p.selected;
         const float y = list + rowH * static_cast<float>(i - first), mid = y + rowH / 2;
-        if (picked) rounded(left + gap, y, width - 2 * gap, rowH, 10, kPicked);
-        drawText(it.label.c_str(), X(left + pad), Y(mid - 16), Y(24), picked ? kInk : kText, 0);
+        if (picked) rounded(left + gap, y, width - 2 * gap, rowH, 7, kPicked);
+        drawText(it.label.c_str(), X(left + pad), Y(mid - 12), Y(17), picked ? kInk : kText, 0);
         if (it.toggle) drawToggle(right, mid, *it.toggle);
         else if (it.stars) drawStars(right, mid, *it.stars, picked);
-        else if (it.page >= 0) drawText(">", X(right), Y(mid - 16), Y(24), picked ? kInk : kDim, 2);
+        else if (it.page >= 0) drawText(">", X(right), Y(mid - 12), Y(17), picked ? kInk : kDim, 2);
     }
     if (count > rows) {  // where the shown rows are in the list
-        const float part = std::max(24.f, listH * static_cast<float>(rows) / static_cast<float>(count));
+        const float part = std::max(18.f, listH * static_cast<float>(rows) / static_cast<float>(count));
         const float at = (listH - part) * static_cast<float>(first) / static_cast<float>(count - rows);
-        rounded(left + width - 7, list + at, 4, part, 2, kDim);
+        rounded(left + width - 5, list + at, 3, part, 1.5f, kDim);
     }
 
     const float y = list + listH + gap;
-    const Item& it = p.items[p.selected];
     drawRect(X(left + pad), Y(y), X(width - 2 * pad), Y(1), 0xFFFFFF26);
-    drawText(g_busy ? "Working..." : it.help, X(left + pad), Y(y + 12), Y(18), kText, 0);
-    drawText(it.stars ? "Left / Right  stars     Enter  apply     Backspace  back" : "Enter  select     Backspace  back     F4  close",
-             X(left + pad), Y(y + 42), Y(16), kDim, 0);
+    drawText(g_busy ? "Working..." : p.items[p.selected].help, X(left + pad), Y(y + 7), Y(14), kDim, 0);
+}
+
+// The menu is painted into a layer only when something on it changes; every other frame costs one call.
+void draw() {
+    static int layer = 0;
+    static std::vector<int> shown;
+    if (g_path.empty()) return;
+    readAspect();
+    const Page& p = g_pages[g_path.back()];
+    std::vector<int> now{g_path.back(), p.selected, g_busy, static_cast<int>(g_aspect * 10000)};
+    for (const Item& i : p.items)
+        if (i.toggle || i.stars) now.push_back(i.toggle ? *i.toggle : *i.stars);
+    if (layer <= 0 || now != shown) {
+        layer = layerBegin(std::max(layer, 0));
+        paint(p);  // straight to the frame when there is no layer
+        if (layer <= 0) return;
+        layerEnd();
+        shown = std::move(now);
+    }
+    layerDraw(layer, 0.f, 0.f);
 }
 
 // ---- Every frame ----------------------------------------------------------
@@ -619,7 +632,7 @@ void applyToggles() {
         }
         wasJumping = jumping;
     }
-    const Vehicle v = myVehicle();
+    const Vehicle v = S.vehGod || S.boostKeys ? myVehicle() : Vehicle{};
     if (v != lastVehicle) {
         if (S.vehGod) undoVehicleGod(lastVehicle);
         lastVehicle = v;

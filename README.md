@@ -34,6 +34,15 @@ You install it once, the same way. To see or change your renderer, open **Settin
 > Don't put it in the **game** folder for VODKA. Native doesn't load mods from there, so <kbd>F4</kbd> does nothing.
 
 <details>
+<summary><b>Update to a new version</b></summary>
+
+<br>
+
+Close the game, drag the new ZIP's `mods` folder to the same place and choose **Replace**. Your saves and settings are not touched.
+
+</details>
+
+<details>
 <summary><b>F4 does nothing?</b></summary>
 
 <br>
@@ -126,7 +135,7 @@ flowchart LR
 
 - **VODKA** loads `ViceHook.dll` from its `mods` folder before the game starts.
 - **[ViceHook](https://github.com/0x000NULL/vicehook)** by Ethan Aldrich connects plugins to the game, like ScriptHookV does for GTA V.
-- **Neon Trainer** draws the menu and asks the game to do things.
+- **Neon Trainer** draws the menu and asks the game to do things. It paints the menu only when something on it changes, to stay light.
 
 ## 🚧 Status
 
@@ -137,6 +146,7 @@ Early version. This is what the game's log shows from vodka-continued 1.1.5 with
 | ✅ | The trainer loads and its menu works |
 | ✅ | One press added $50,000: $20,000 to the wallet and $30,000 to the bank |
 | 🟡 | All weapons: the game kept 30 of 96 |
+| 🟡 | The smaller menu of 0.1.4 passes the same checks as before, but is new: the results above are from 0.1.3 |
 | ⬜ | Everything else passes in ViceHook's simulator, but hasn't been confirmed in the game yet |
 
 **Antivirus warning?** Mods that load into a game can look suspicious to it. The source is here, and you can build it yourself.

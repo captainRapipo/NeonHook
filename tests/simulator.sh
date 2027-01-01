@@ -13,9 +13,9 @@ run() {
 player="$F4 $OK"; stars="$player $DOWN $DOWN $DOWN"; three="$RIGHT $RIGHT $RIGHT"; vehicle="$F4 $DOWN $DOWN $OK"; teleport="$F4 $DOWN $DOWN $DOWN $OK"; world="$F4 $UP $OK"
 
 run load --expect "toast: Neon Trainer loaded" &
-run open $F4 --expect "text: Main menu" --expect "text: Health, police, money and movement" &
-run closed --expect-not "text: Main menu" &
-run closes $F4 $BACK --ticks 1 --expect "text: Main menu" &
+run open $F4 --expect "text: Neon Trainer" --expect "text: Health, police, money and movement" &
+run closed --expect-not "text: Neon Trainer" &
+run closes $F4 $BACK --ticks 1 --expect "text: Neon Trainer" &
 run scroll $player $UP --ticks 2 --expect "text: Invisible" --expect "text: 10 / 10" &
 run god_on $player $OK --ticks 2 --expect "SET_ENTITY_INVINCIBLE(7, 0, 1" &
 run god_off $player $OK $OK --expect "SET_ENTITY_INVINCIBLE(7, 0, 0" &
