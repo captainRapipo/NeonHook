@@ -43,10 +43,11 @@ foreach ($kind in 'VODKA', 'GameFolder') {
     $pkg = "$root\build\package-$kind"
     if (Test-Path $pkg) { Remove-Item $pkg -Recurse -Force }
     New-Item -ItemType Directory -Force "$pkg\mods", "$pkg\licenses" | Out-Null
-    Copy-Item "$sdk\bin\ViceHook.dll", "$root\dist\NeonTrainer.asi" "$pkg\mods"
+    Copy-Item "$sdk\bin\ViceHook.dll", "$root\dist\NeonTrainer.asi", "$root\scripts\NeonTrainer.ini" "$pkg\mods"
     if ($kind -eq 'GameFolder') { Copy-Item "$root\dist\amd_fidelityfx_loader_xbox.dll" $pkg }
     Copy-Item "$sdk\LICENSE" "$pkg\licenses\LICENSE-ViceHook.txt"
     Copy-Item "$sdk\LICENSE-nativedb" "$pkg\licenses\LICENSE-nativedb.txt"
+    Copy-Item "$root\third_party\kerosene\LICENSE" "$pkg\licenses\LICENSE-Kerosene.txt"
     Copy-Item "$sdk\NOTICE.md" "$pkg\licenses\NOTICE-ViceHook.md"
     Copy-Item "$root\scripts\README-$kind.txt" "$pkg\README.txt"
     Compress-Archive "$pkg\*" "$root\release\NeonTrainer-$kind.zip" -Force

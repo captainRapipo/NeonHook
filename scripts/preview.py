@@ -1,7 +1,7 @@
 # Draws the menu over game footage, with the same sizes and colours as draw() in src/neontrainer.cpp.
 # python preview.py <screenshot.png> <footage.mp4> <output folder>      needs: pip install pillow imageio-ffmpeg
 # The footage is a 1918x1078 recording whose top 98 rows (a recorder's tooltip) are cut away.
-import math, subprocess, sys
+import math, os, re, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
 import imageio_ffmpeg
 
@@ -10,17 +10,25 @@ shot, footage, out = sys.argv[1:4]
 FONT = {n: ImageFont.truetype('C:/Windows/Fonts/seguisb.ttf', n * SS) for n in (14, 17, 23, 26)}
 PINK, VIOLET, PANEL, WHITE, TEXT, DIM, INK, PICKED, OFF, ON = (0xE8307FFF, 0x6D3BF0FF, 0x0F0C1AE6, 0xFFFFFFFF, 0xECE8F6FF,
     0xA9A2C0FF, 0x1A1328FF, 0xF6F2FFFF, 0x4A4560FF, 0x1FC2B0FF)
+GROUPS = [g for g in re.findall(r'\{"([^"]+)", kW\d+,', open(f'{os.path.dirname(os.path.abspath(__file__))}/../third_party/vicehook/data/weaponlist.h').read())]
 def rgba(v): return (v >> 24 & 255, v >> 16 & 255, v >> 8 & 255, v & 255)
 # '?' a toggle, '*' the stars, '>' opens a page
 PAGES = {
     'Neon Trainer': [('Player>', 'Health, police, money and movement'), ('Weapons>', 'Get weapons, never reload'), ('Vehicle>', 'Spawn, repair and boost'),
                   ('Teleport>', 'Waypoint and story places'), ('World>', 'Weather, time and speed')],
-    'Player': [('God mode?', 'Nothing can hurt you'), ('Heal', 'Full health and energy'), ('Never wanted?', 'The police ignore you'),
-               ('Wanted level*', 'Pick 0 to 6 stars, then press Enter'), ('Add $50,000', 'Wallet first, then the bank'),
+    'Player': [('God mode?', 'Nothing can hurt you'), ('Heal', 'Full health and energy'), ('Fill up>', 'Zombix, adrenaline, ammo, armor'), ('Never wanted?', 'The police ignore you'),
+               ('Wanted level*', 'Pick 0 to 6 stars, then press Enter'), ('No police heat?', 'No search area after the stars'), ('Add $50,000', 'Wallet first, then the bank'),
                ('Super jump?', 'Jump much higher'), ('Fast run?', 'Run twice as fast'), ('Unlimited stamina?', ''), ('No ragdoll?', ''), ('Invisible?', '')],
+    'Fill up': [('Fill everything', 'Health and all of the below'), ('Fill Zombix', 'Up to 5, the most you can carry'), ('Fill adrenaline', 'Up to 3, the most you can carry'),
+                ('Fill ammo', 'For every gun you have'), ('Fill armor', 'Wear body armor first'), ('Fill focus', 'The bar that slows time down')],
+    'Weapons': [('Give all weapons', 'Every weapon in the list below'), ('No reload?', 'The clip never runs out')] + [(n + '>', '') for n in GROUPS],
+    'Vehicle': [('Spawn vehicle>', 'Every vehicle, by type'), ('Track this car', 'Your car on the map, on or off'), ('Remove all trackers', 'Take all car icons off the map'),
+                ('Repair and clean', 'Like new, inside and out'), ('Flip upright', 'Back on its wheels'), ('Indestructible vehicle?', 'No dents, no flat tyres'),
+                ('Boost keys (Num 9 / Num 3)?', 'Hold Num 9 to speed up, Num 3 stops')],
+    'Weather': [(n, '') for n in ('Let the game choose', 'Sunny', 'Clear and hot', 'Cloudy', 'Overcast', 'Dark overcast', 'Mist', 'Fog', 'Drizzle', 'Rain', 'Shower', 'Thunder', 'Thunderstorm', 'Hurricane', 'Sandstorm')],
 }
 
-def menu(page, sel, on=(), stars=0):
+def menu(page, sel, on=(), stars=0, big=False):
     items = PAGES[page]; count = len(items); rows = min(count, ROWS); first = max(0, min(sel - ROWS // 2, count - rows))
     im = Image.new('RGBA', (640 * SS, 860 * SS)); d = ImageDraw.Draw(im)
     def box(x, y, w, h, c, r=0): d.rounded_rectangle([x*SS, y*SS, (x+w)*SS-1, (y+h)*SS-1], r*SS, fill=rgba(c))
@@ -52,7 +60,7 @@ def menu(page, sel, on=(), stars=0):
         part = max(18, lh * rows / count); box(left+width-5, lst + (lh-part) * first / (count-rows), 3, part, DIM, 1.5)
     y = lst + lh + gap; box(left+pad, y, width-2*pad, 1, 0x33303DFF)
     text(items[sel][1], left+pad, y+7, 14, DIM)
-    return im.resize((640, 860), Image.LANCZOS)
+    return im if big else im.resize((640, 860), Image.LANCZOS)
 
 def keycap(key):  # which key is pressed: part of the video, not of the trainer
     o = Image.new('RGBA', (400 * SS, 70 * SS)); d = ImageDraw.Draw(o); w = d.textlength(key, font=FONT[26]) + 44 * SS
@@ -60,12 +68,18 @@ def keycap(key):  # which key is pressed: part of the video, not of the trainer
     return o.resize((400, 70), Image.LANCZOS)
 
 G = ('God mode',)
-hero = Image.open(shot).convert('RGB').resize((1920, 1080)); m = menu('Player', 3, G, 6); hero.paste(m, (0, 0), m); hero.save(f'{out}/menu.jpg', quality=90)
+hero = Image.open(shot).convert('RGB').resize((1920, 1080)); m = menu('Player', 4, G, 6); hero.paste(m, (0, 0), m); hero.save(f'{out}/menu.jpg', quality=90)
+
+# One picture of each menu, at twice the size, all with the same height
+back = Image.open(shot).convert('RGB').resize((5760, 3240)).crop((0, 0, 1200, 1290))
+for name, state in {'fill': ('Fill up', 0), 'player': ('Player', 4, G, 6), 'vehicle': ('Vehicle', 1, ('Indestructible vehicle',)),
+                    'weapons': ('Weapons', 0, ('No reload',)), 'weather': ('Weather', 12), 'menu': ('Neon Trainer', 0)}.items():
+    im = back.copy(); m = menu(*state, big=True); im.paste(m, (0, 0), m); im.resize((800, 860), Image.LANCZOS).save(f'{out}/example-{name}.jpg', quality=88)
 
 steps = [(None, None, .8), (('Neon Trainer', 0), 'F4', 1.3), (('Player', 0), 'Enter', 1.0), (('Player', 0, G), 'Enter', 1.2)]
-steps += [(('Player', n, G), 'Down', .4) for n in (1, 2)] + [(('Player', 3, G), 'Down', .7)]
-steps += [(('Player', 3, G, n), 'Right', .28) for n in range(1, 6)] + [(('Player', 3, G, 6), 'Right', .7), (('Player', 3, G, 6), 'Enter', 1.1)]
-steps += [(('Player', 4, G, 6), 'Down', .7), (('Player', 4, G, 6), 'Enter', 1.2), (('Neon Trainer', 0), 'Backspace', .9), (None, 'F4', .8)]
+steps += [(('Player', n, G), 'Down', .4) for n in (1, 2, 3)] + [(('Player', 4, G), 'Down', .7)]
+steps += [(('Player', 4, G, n), 'Right', .28) for n in range(1, 6)] + [(('Player', 4, G, 6), 'Right', .7), (('Player', 4, G, 6), 'Enter', 1.1)]
+steps += [(('Player', 5, G, 6), 'Down', .4), (('Player', 6, G, 6), 'Down', .7), (('Player', 6, G, 6), 'Enter', 1.2), (('Neon Trainer', 0), 'Backspace', .9), (None, 'F4', .8)]
 ff = imageio_ffmpeg.get_ffmpeg_exe()
 src = subprocess.Popen([ff, '-loglevel', 'error', '-i', footage, '-vf', f'crop=1742:980:0:98,scale=1920:1080,fps={FPS}', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
 dst = subprocess.Popen([ff, '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '1920x1080', '-r', str(FPS), '-i', '-',

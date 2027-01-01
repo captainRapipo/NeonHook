@@ -5,6 +5,7 @@
 // one at a time, so they share state without locks.
 #include "natives.h"  // includes main.h, types.h and nativecaller.h
 
+#include "items.h"
 #include "landmarks.h"
 #include "spawnlist.h"
 #include "weaponlist.h"
@@ -57,10 +58,10 @@ Entity mover() {  // what moves when the player moves
 
 // ---- State ----------------------------------------------------------------
 struct {
-    bool god, neverWanted, noRagdoll, invisible, stamina, fastRun, superJump;
+    bool god, neverWanted, noHeat, noRagdoll, invisible, stamina, fastRun, superJump;
     bool infAmmo;
     bool vehGod, boostKeys;
-    bool enterSpawned = true;
+    bool enterSpawned = true, trackSpawned = true;
     int savedMaxWanted;
 } S;
 
@@ -78,6 +79,14 @@ void heal() {
 void setGod(Ped p, bool on) {
     ENTITY::SET_ENTITY_INVINCIBLE(p, on);
     ENTITY::SET_ENTITY_CAN_BE_DAMAGED(p, !on);
+}
+
+// The search that goes on after the stars are gone: the red area on the map and the hollow stars. The game can bring it
+// back, so this runs again and again while it is on. With stars it is left alone.
+void clearHeat() {
+    double tier = 0;
+    if (PLAYER::GET_PLAYER_WANTED_LEVEL(me()) == 0 && gameFieldGet(Entity{}, "police.heat_tier", &tier) && tier > 0)
+        gameFieldSet(Entity{}, "police.heat_tier", 0);
 }
 
 constexpr int kMaxStars = 6;  // the game's own maximum
@@ -102,10 +111,11 @@ void setWanted(int level) {
     WAIT(500);
     const int before = PLAYER::GET_MAX_WANTED_LEVEL();
     PLAYER::SET_MAX_WANTED_LEVEL(level);
+    if (level == kMaxStars) PLAYER::_SET_MAX_WANTED_LEVEL_2(20000);  // the limit of the wanted score: 6 stars need 17011
     PLAYER::VI_RAISE_PLAYER_WANTED_LEVEL(me(), level);
     int now = 0;
     for (int i = 0; i < 30 && now < level; i++) WAIT(100), now = PLAYER::GET_PLAYER_WANTED_LEVEL(me());
-    if (!S.neverWanted) PLAYER::SET_MAX_WANTED_LEVEL(before > 0 ? before : kMaxStars);
+    if (!S.neverWanted) PLAYER::SET_MAX_WANTED_LEVEL(before > level ? before : std::max(level, 5));
     if (now == level) notifyf("Wanted level: %d", now);
     else if (now == 0) notifyf("No stars: the game allows no police here or now");
     else notifyf("Asked for %d stars, the game gave %d", level, now);
@@ -180,13 +190,126 @@ void giveAll() {
     notifyf("%d of %d weapons given", gave, all);
 }
 
+// ---- Fill up --------------------------------------------------------------
+// Each of these says what it did in one line, so "Fill everything" can show them all.
+constexpr uint32_t kZombix = 0x2D06662E, kAdrenaline = 0x11B52F05;  // CONSUMABLE_POCKET_PILLS_001, _BULLSHARK_001
+constexpr int kArmour = 1;  // the vital that is the armour; it has a maximum only with body armor on
+
+std::string fillItem(const char* name, uint32_t item, int most) {
+    const std::string label = name;
+    const int before = itemCount(me(), item);
+    if (before < 0) return label + ": can't be read now";
+    if (before >= most) return label + ": already full";
+    switch (items::add(me(), item, most - before)) {
+        case items::Result::Unsupported: return label + ": needs game version 1.0.2.1";
+        case items::Result::NotReady: return label + ": not ready, try again in a moment";
+        case items::Result::Refused: return label + ": the game refused";
+        case items::Result::Faulted: return label + ": off until the game restarts";
+        case items::Result::Added: break;
+    }
+    int now = before;
+    for (int i = 0; i < 20 && now < most; i++) WAIT(50), now = itemCount(me(), item);  // booked a little later
+    return label + ": " + std::to_string(now) + " of " + std::to_string(most);
+}
+std::string fillZombix() { return fillItem("Zombix", kZombix, 5); }
+std::string fillAdrenaline() { return fillItem("Adrenaline", kAdrenaline, 3); }
+
+std::string fillAmmo() {
+    const Ped p = me();
+    int filled = 0;
+    for (const WeaponGroup& g : kWeapons)
+        for (int i = 0; i < g.count; i++) {
+            const uint32_t gun = g.weapons[i].key;
+            if (!WEAPON::HAS_PED_GOT_WEAPON(p, gun, 0, FALSE)) continue;
+            const Hash kind = WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON(p, gun);
+            alignas(8) int most[2] = {};
+            vh::invoke<uint64_t>(0x85DF36CC23E9EDD3ull, p, &most[0], gun);  // GET_MAX_AMMO
+            if (!kind || most[0] <= 0) continue;
+            WEAPON::SET_PED_AMMO_BY_TYPE(p, kind, most[0], 0);
+            filled++;
+        }
+    WEAPON::_REFILL_AMMO_IN_CURRENT_PED_WEAPON(p);
+    return filled ? "Ammo: full for " + std::to_string(filled) + " weapons" : "Ammo: no gun to fill";
+}
+
+std::string fillArmor() {
+    const Ped p = me();
+    PED::_0x3A50383585BB93AA(p, static_cast<int>(hashOf("standard_player_armour")));  // the player's armour profile
+    float most = 0;
+    for (int i = 0; i < 15 && !(most > 0); i++) WAIT(50), most = PED::VI_GET_PED_VITAL_MAX(p, kArmour);
+    if (!(most > 0)) return "Armor: put on body armor first";
+    PED::VI_SET_PED_VITAL(p, most, kArmour);
+    return "Armor: full";
+}
+
+std::string fillFocus() {
+    const Ped p = me();
+    if (!PLAYER::IS_SPECIAL_ABILITY_ENABLED(p, 0)) return "Focus: not unlocked yet";
+    float before = PLAYER::VI_GET_PLAYER_SPECIAL_ABILITY_AMOUNT(p, 0);
+    for (int i = 0; i < 8; i++) {  // the game limits how much one charge adds
+        PLAYER::VI_CHARGE_SPECIAL_ABILITY(p, 0, 100.0f, TRUE, FALSE);
+        const float now = PLAYER::VI_GET_PLAYER_SPECIAL_ABILITY_AMOUNT(p, 0);
+        if (!(now > before + 0.01f)) break;
+        before = now;
+    }
+    return "Focus: full";
+}
+
+void fillEverything() {
+    heal();
+    for (auto fill : {fillZombix, fillAdrenaline, fillAmmo, fillArmor, fillFocus}) notifyf("%s", fill().c_str());
+}
+
 // ---- Vehicles -------------------------------------------------------------
+// Cars with an icon on the map that goes where they go
+struct Tracked {
+    Vehicle car;
+    int marker;
+};
+std::vector<Tracked> g_tracked;
+constexpr size_t kMaxTracked = 10;
+
+bool track(Vehicle v) {
+    const int id = mapMarkerAddForEntity(v, VH_MARKER_SAFEHOUSE);  // the style that shows its icon on the minimap too
+    if (!id) return false;
+    mapMarkerSprite(id, 0x682549AA);  // blip_car
+    mapMarkerColour(id, VH_MARKER_COLOUR_LIGHT_BLUE);
+    if (g_tracked.size() >= kMaxTracked) mapMarkerRemove(g_tracked.front().marker), g_tracked.erase(g_tracked.begin());
+    g_tracked.push_back({v, id});
+    return true;
+}
+
+void trackOrStop(Vehicle v) {
+    for (size_t i = 0; i < g_tracked.size(); i++)
+        if (g_tracked[i].car == v) {
+            mapMarkerRemove(g_tracked[i].marker);
+            g_tracked.erase(g_tracked.begin() + static_cast<std::ptrdiff_t>(i));
+            return notifyf("Tracker removed");
+        }
+    notifyf(track(v) ? "Tracker on the map" : "The game made no tracker");
+}
+
+void untrackAll() {
+    for (const Tracked& t : g_tracked) mapMarkerRemove(t.marker);
+    g_tracked.clear();
+    notifyf("All trackers removed");
+}
+
+void dropLostTrackers() {  // a marker stays behind when its car is gone
+    for (size_t i = g_tracked.size(); i-- > 0;)
+        if (!ENTITY::DOES_ENTITY_EXIST(g_tracked[i].car)) {
+            mapMarkerRemove(g_tracked[i].marker);
+            g_tracked.erase(g_tracked.begin() + static_cast<std::ptrdiff_t>(i));
+        }
+}
+
 void spawnCar(const SpawnModel& m) {
     const Entity from = mover();
     const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(from, vec(0, 6.f, 0.5f));
     Vehicle v{};
     if (!spawnVehicle(m.key, at, ENTITY::GET_ENTITY_HEADING(from), &v))
         return notifyf("The game refused %s (see ViceHook.log)", m.label());
+    if (S.trackSpawned) track(v);
     if (S.enterSpawned) PED::SET_PED_INTO_VEHICLE(me(), v, -1);
     notifyf("Spawned %s", m.label());
 }
@@ -340,11 +463,22 @@ int buildPlayer() {
     static int stars = 0;
     Item wanted = action("Wanted level", [] { setWanted(stars); });
     wanted.stars = &stars;
+    const auto fill = [](std::string (*f)()) { return [f] { notifyf("%s", f().c_str()); }; };
+    const int fillPage = addPage("Fill up", {
+        with("Health and all of the below", action("Fill everything", fillEverything)),
+        with("Up to 5, the most you can carry", action("Fill Zombix", fill(fillZombix))),
+        with("Up to 3, the most you can carry", action("Fill adrenaline", fill(fillAdrenaline))),
+        with("For every gun you have", action("Fill ammo", fill(fillAmmo))),
+        with("Wear body armor first", action("Fill armor", fill(fillArmor))),
+        with("The bar that slows time down", action("Fill focus", fill(fillFocus))),
+    });
     return addPage("Player", {
         with("Nothing can hurt you", toggle("God mode", &S.god, [](bool on) { setGod(me(), on); })),
         with("Full health and energy", action("Heal", heal)),
+        with("Zombix, adrenaline, ammo, armor", link("Fill up", fillPage)),
         with("The police ignore you", toggle("Never wanted", &S.neverWanted, setNeverWanted)),
         with("Pick 0 to 6 stars, then press Enter", wanted),
+        with("No search area after the stars", toggle("No police heat", &S.noHeat, [](bool on) { if (on) clearHeat(); })),
         with("Wallet first, then the bank", action("Add $50,000", addCash)),
         with("Jump much higher", toggle("Super jump", &S.superJump)),
         with("Run twice as fast", toggle("Fast run", &S.fastRun, [](bool on) { if (!on) PED::SET_PED_MOVE_RATE_OVERRIDE(me(), 1.0f); })),
@@ -371,7 +505,8 @@ int buildWeapons() {
 }
 
 int buildVehicles() {
-    std::vector<Item> groups{with("Sit in it as soon as it appears", toggle("Enter spawned vehicle", &S.enterSpawned))};
+    std::vector<Item> groups{with("Sit in it as soon as it appears", toggle("Enter spawned vehicle", &S.enterSpawned)),
+                             with("A car icon on the map follows it", toggle("Tracker on spawned cars", &S.trackSpawned))};
     for (int g = 0; g < kVehicles.count; g++) {
         const SpawnGroup& group = kVehicles.groups[g];
         std::vector<Item> cars;
@@ -384,6 +519,8 @@ int buildVehicles() {
     const int spawnPage = addPage("Spawn vehicle", groups);
     return addPage("Vehicle", {
         with("Every vehicle, by type", link("Spawn vehicle", spawnPage)),
+        with("Your car on the map, on or off", action("Track this car", onVehicle(trackOrStop))),
+        with("Take all car icons off the map", action("Remove all trackers", untrackAll)),
         with("Like new, inside and out", action("Repair and clean", onVehicle(repair))),
         with("Back on its wheels", action("Flip upright", onVehicle(flip))),
         with("No dents, no flat tyres", toggle("Indestructible vehicle", &S.vehGod, [](bool on) { if (!on) undoVehicleGod(myVehicle()); })),
@@ -449,6 +586,32 @@ Nav navOf(DWORD key) {
     return NONE;
 }
 
+// The key that opens the menu: F4, or the one in NeonTrainer.ini beside the plugin, as some launchers use F4 themselves
+HMODULE g_module;
+DWORD g_openKey = VK_F4;
+std::string g_openName = "F4";
+
+void readOpenKey() {
+    wchar_t path[1024], text[32];
+    const DWORD n = GetModuleFileNameW(g_module, path, 1024);
+    wchar_t* dot = n && n < 1020 ? wcsrchr(path, L'.') : nullptr;
+    if (!dot) return;
+    wcscpy_s(dot, static_cast<size_t>(path + 1024 - dot), L".ini");
+    GetPrivateProfileStringW(L"NeonTrainer", L"key", L"F4", text, 32, path);
+    const struct {
+        const wchar_t* name;
+        DWORD key;
+    } named[] = {{L"Insert", VK_INSERT}, {L"Delete", VK_DELETE}, {L"Home", VK_HOME}, {L"End", VK_END}, {L"PageUp", VK_PRIOR}, {L"PageDown", VK_NEXT}};
+    DWORD key = 0;
+    for (const auto& k : named)
+        if (!_wcsicmp(text, k.name)) key = k.key;
+    if (const int f = text[0] == L'F' || text[0] == L'f' ? _wtoi(text + 1) : 0; f >= 1 && f <= 12) key = VK_F1 + static_cast<DWORD>(f) - 1;
+    if (!key) return notifyf("NeonTrainer.ini: unknown key, using F4");
+    g_openKey = key;
+    g_openName.clear();
+    for (const wchar_t* c = text; *c; c++) g_openName += static_cast<char>(*c);
+}
+
 std::vector<DWORD> g_keys;  // presses since the last frame
 DWORD g_heldKey;            // a movement key being held, for auto-repeat
 ULONGLONG g_repeatAt;
@@ -495,7 +658,7 @@ void handleInput() {
     std::vector<DWORD> keys;
     keys.swap(g_keys);
     for (DWORD k : keys) {
-        if (k == VK_F4) {
+        if (k == g_openKey) {
             if (g_path.empty()) g_path = {g_root};
             else g_path.clear();
             continue;
@@ -645,6 +808,8 @@ void applyToggles() {
     // The game's scripts set these back now and then
     if (GetTickCount64() - lastSlow < 500) return;
     lastSlow = GetTickCount64();
+    dropLostTrackers();
+    if (S.noHeat || S.neverWanted) clearHeat();
     if (S.god) setGod(p, true);
     if (S.neverWanted) PLAYER::SET_MAX_WANTED_LEVEL(0);
     if (S.noRagdoll) PED::SET_PED_CAN_RAGDOLL(p, FALSE);
@@ -659,9 +824,10 @@ void applyToggles() {
 }
 
 void scriptMain() {
+    readOpenKey();
     buildMenu();
     keyboardHandlerRegister(onKey);
-    showNotification("Neon Trainer loaded: F4");
+    notifyf("Neon Trainer loaded: %s", g_openName.c_str());
     for (;;) {
         handleInput();
         applyToggles();
@@ -687,6 +853,7 @@ void actionMain() {
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
+        g_module = module;
         scriptRegister(module, scriptMain);
         scriptRegisterAdditionalThread(module, actionMain);
     } else if (reason == DLL_PROCESS_DETACH) {

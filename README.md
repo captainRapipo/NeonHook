@@ -60,15 +60,19 @@ Close the game, drag the new ZIP's `mods` folder to the same place and choose **
 
 <br>
 
-Put the same `mods` folder where your launcher looks for it. We haven't tried these in the game yet.
+Use the same ZIP. We read how each of these launchers loads mods, but **haven't tried them in the game yet**.
 
-| Launcher | Mods folder |
-|---|---|
-| larp, larp-more-better | `mods` next to `larp.exe` |
-| Nerr | The same as larp, with **Load local DLL and ASI mods** turned on |
-| VIctory and its forks | `%LOCALAPPDATA%\victory\mods` |
-| darner | `%LOCALAPPDATA%\darner\mods` |
-| Another one | See [ViceHook's launcher list](https://github.com/0x000NULL/vicehook/blob/main/docs/wiki/launchers.md) |
+| Launcher | What to do | <kbd>F4</kbd> |
+|---|---|---|
+| **Suspect**, Classic and Native | Put both files from `mods` in `%LOCALAPPDATA%\Suspect\mods` | Native uses it too. In **Mods → Keys and controls**, leave F1 to F4 to your mods |
+| **Darner** | Put both files in `%LOCALAPPDATA%\darner\mods` | Also shows its FPS line |
+| **VIctory Bogdy** | Put both files in the `mods` folder next to `victory-amd.exe`. Keep a copy of its own `ViceHook.dll`, then replace it: that one is too old for this trainer | Also used by Bogdy's FPS line and menu |
+| **larp**, **larp-more-better** | Put the `mods` folder in the launcher's main folder | Free |
+| **WingVIn** | Put only `NeonTrainer.asi` in the `mods` folder next to `WingVIn.exe`, and turn on VISE. It has its own ViceHook | Also opens the VISE menu |
+| Nerr | The same as larp, with **Load local DLL and ASI mods** turned on | |
+| Another one | See [ViceHook's launcher list](https://github.com/0x000NULL/vicehook/blob/main/docs/wiki/launchers.md) | |
+
+**F4 is taken?** Put `NeonTrainer.ini` beside `NeonTrainer.asi`, open it in Notepad and change `key=F4`, for example to `key=Home`.
 
 **No mods folder in your launcher?** `NeonTrainer-GameFolder.zip` goes into the game folder instead. It replaces one small game DLL, `amd_fidelityfx_loader_xbox.dll`, with ours, so keep a copy of the game's file. It only works in launchers that load the game's own DLLs.
 
@@ -89,6 +93,26 @@ Delete `ViceHook.dll` and `NeonTrainer.asi` from `mods`. If you used the game fo
 
 <p align="center"><img src="media/features.png" alt="Six menus: Player, Money, Vehicles, Weapons, Teleport and World"></p>
 
+### Examples
+
+| Main menu | Player | Fill up 🆕 |
+|:---:|:---:|:---:|
+| <img src="media/example-menu.jpg" alt="Main menu: Player, Weapons, Vehicle, Teleport, World" width="270"> | <img src="media/example-player.jpg" alt="Player menu with god mode on and six stars picked" width="270"> | <img src="media/example-fill.jpg" alt="Fill up menu: everything, Zombix, adrenaline, ammo, armor, focus" width="270"> |
+| **Vehicle** 🆕 | **Weapons** | **Weather** |
+| <img src="media/example-vehicle.jpg" alt="Vehicle menu with Track this car selected" width="270"> | <img src="media/example-weapons.jpg" alt="Weapons menu with no reload on and the weapon types" width="270"> | <img src="media/example-weather.jpg" alt="Weather menu with thunderstorm selected" width="270"> |
+
+<p align="center"><sub>Previews drawn in the trainer's own sizes and colours, not in-game captures.</sub></p>
+
+> [!NOTE]
+> 🆕 **Coming in 0.1.5, not in the download yet:** Fill up, the car tracker, No police heat and choosing your own menu key. They are in the source here and still need a test in the game.
+
+| You want to | Press |
+|---|---|
+| Top up Zombix, adrenaline, ammo and armor at once 🆕 | **Player → Fill up → Fill everything** |
+| Start a six star chase | **Player → Wanted level**, <kbd>→</kbd> six times, <kbd>Enter</kbd> |
+| Add $50,000 | **Player → Add $50,000** |
+| Find your car on the map 🆕 | Sit in it, then **Vehicle → Track this car** |
+
 <details>
 <summary><b>The full list</b></summary>
 
@@ -96,9 +120,9 @@ Delete `ViceHook.dll` and `NeonTrainer.asi` from `mods`. If you used the game fo
 
 | Menu | Inside |
 |---|---|
-| **Player** | God mode, heal, never wanted, 0 to 6 stars, super jump, fast run, unlimited stamina, no ragdoll, invisible |
+| **Player** | God mode, heal, fill up (Zombix to 5, adrenaline to 3, ammo, armor if you wear body armor, focus), never wanted, 0 to 6 stars, no police heat after the stars, super jump, fast run, unlimited stamina, no ragdoll, invisible |
 | **Money** | $50,000 on every press |
-| **Vehicles** | Spawn any vehicle by type, repair and clean, flip, make it indestructible, boost keys |
+| **Vehicles** | Spawn any vehicle by type, a tracker on the map for spawned cars or your own, repair and clean, flip, make it indestructible, boost keys |
 | **Weapons** | Everything at once, by type or one by one, and no reload |
 | **Teleport** | To your waypoint, back to where you were, or to story places |
 | **World** | Sun, rain, fog or a hurricane, the time of day, slow motion |
@@ -109,7 +133,7 @@ Delete `ViceHook.dll` and `NeonTrainer.asi` from `mods`. If you used the game fo
 
 | Key | Action |
 |---|---|
-| <kbd>F4</kbd> | Open or close the menu |
+| <kbd>F4</kbd> | Open or close the menu. Another key: change it in `NeonTrainer.ini` |
 | <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>Num 8</kbd> <kbd>Num 2</kbd> | Move |
 | <kbd>←</kbd> <kbd>→</kbd> or <kbd>Num 4</kbd> <kbd>Num 6</kbd> | Change the stars, or jump a page |
 | <kbd>Enter</kbd> or <kbd>Num 5</kbd> | Select |
@@ -168,4 +192,4 @@ pwsh -File scripts/build.ps1
 
 ---
 
-<sub>Fan-made, for offline story mode. It has no game files, does not help anyone get the game, and is not connected to Rockstar Games or Take-Two. ViceHook is included under the MIT licence; its licences are in <code>third_party/vicehook</code>.</sub>
+<sub>Fan-made, for offline story mode. It has no game files, does not help anyone get the game, and is not connected to Rockstar Games or Take-Two. ViceHook is included under the MIT licence; its licences are in <code>third_party/vicehook</code>. Filling Zombix and adrenaline uses a method from <a href="https://github.com/ACDevkit/Kerosene">Kerosene</a> (MIT, <code>third_party/kerosene</code>).</sub>
