@@ -13,10 +13,11 @@
   <a href="#features">Features</a> ·
   <a href="#controls">Controls</a> ·
   <a href="#test-status">Test status</a> ·
+  <a href="#privacy-and-security">Privacy</a> ·
   <a href="#feedback">Feedback</a>
 </p>
 
-Neon Trainer is a free, open source trainer for GTA VI story mode on PC. It adds one menu for your character, clothes, vehicles, weapons, teleport and the world. It is built on [ViceHook](https://github.com/0x000NULL/vicehook) by Ethan Aldrich.
+Neon Trainer is a free, open source trainer for GTA VI story mode on PC. It adds one menu for your character, clothes, vehicles, weapons, bodyguards, teleport and the world, for the keyboard or the mouse. It is built on [ViceHook](https://github.com/0x000NULL/vicehook) by Ethan Aldrich.
 
 <p align="center"><img src="media/demo.webp" alt="Opening the menu, turning on god mode, setting six stars and adding cash"></p>
 <p align="center"><sub>Preview: the menu drawn over real game footage. Not an in-game capture. <a href="media/demo.mp4">Video</a> · <a href="media/menu.jpg">Image</a></sub></p>
@@ -38,7 +39,7 @@ It is the same for VODKA **Native** and **Legacy**. Don't use the game folder: N
 
 <br>
 
-Close the game, drag the new ZIP's `mods` folder to the same place and choose **Replace**. Your saves and settings are not touched.
+Close the game, drag the new ZIP's `mods` folder to the same place and choose **Replace**. Your saves, favorites and switches are not touched. `NeonTrainer.ini` is replaced: set your menu key again if you changed it.
 
 </details>
 
@@ -60,7 +61,7 @@ Close the game, drag the new ZIP's `mods` folder to the same place and choose **
 
 <br>
 
-Delete `ViceHook.dll`, `NeonTrainer.asi` and `NeonTrainer.ini` from `mods`. If you used the game folder ZIP, put your copy of the game's DLL back too.
+Delete `ViceHook.dll`, `NeonTrainer.asi`, `NeonTrainer.ini`, `NeonTrainer.settings.ini` and the `ViceHook` files from `mods`. If you used the game folder ZIP, put your copy of the game's DLL back too.
 
 </details>
 
@@ -78,17 +79,25 @@ Delete `ViceHook.dll`, `NeonTrainer.asi` and `NeonTrainer.ini` from `mods`. If y
 | **Player → Clothes** | Random GTA Fits | 125 looks from the top fits on [gtafits.com](https://gtafits.com/): 61 for Jason, 64 for Lucia. You can also pick one |
 | | Random by style | Casual, sporty, street, luxury, night out, western, tactical, rock and biker, summer |
 | | More random | Mix and match, or anything from the game's clothes |
+| | Favorite looks | Save up to 30 looks and put them on again in any game |
+| | Add to my wardrobe | Puts the clothes you wear into the game's own wardrobe, piece by piece. They stay in your save, so back it up first |
+| | Remove extras | Hat, glasses, mask, jewelry and jacket off in one press |
 | **Player → Hair and beard** | Hair | 232 hairstyles and 76 colors. Pick a hairstyle before a color |
 | | Beard | 43 beards and 16 colors, only for Jason |
+| | Keep my hair | Your hair and beard come back after every load. Favorite hair saves more than one |
 | | My own look | Puts your own clothes and hair back |
 | **Vehicle** | Wanted cars | The cars Randy, Wyman and Moses ask for |
 | | Spawn vehicle | Any vehicle, sorted by type |
 | | Tracker | A car icon on the map for spawned cars or your own |
+| | Auto-drive | The car drives to your waypoint, or just cruises. Press a driving key and you have the wheel |
+| | Favorite cars | Save a car with its paint and parts, and spawn it again |
 | | Care and speed | Repair and clean, flip upright, indestructible, boost keys |
 | **Weapons** | Get weapons | Everything at once, by type or one by one |
 | | No reload | The clip never runs out |
+| **Bodyguards** | Your team | Up to 6 guards who follow you, ride with you and fight whoever attacks you. Five weapons to choose from |
 | **Teleport** | Places | Your waypoint, your last spot, story places |
 | **World** | Weather and time | Sun, rain, fog or a hurricane, the time of day, slow motion |
+| **Settings** | Mouse and memory | Turn the mouse off, and choose if switches stay as you left them |
 
 <details>
 <summary><b>The wanted cars</b></summary>
@@ -120,9 +129,11 @@ With no bank account yet, the rest goes to the stash. **Remove $50,000** takes f
 
 ### Menu previews
 
-| Wanted cars | Random by style | Hair and beard |
+| Bodyguards | Auto-drive | Clothes |
 |:---:|:---:|:---:|
-| <img src="media/example-randy.jpg" alt="Randy's wish list, with Gauntlet Hellfire selected" width="270"> | <img src="media/example-style.jpg" alt="Random by style menu with Luxury selected" width="270"> | <img src="media/example-hair.jpg" alt="Hair and beard menu with Random hair selected" width="270"> |
+| <img src="media/example-guards.jpg" alt="Bodyguards menu with Call a bodyguard selected" width="270"> | <img src="media/example-drive.jpg" alt="Auto-drive menu with Drive to waypoint selected" width="270"> | <img src="media/example-clothes.jpg" alt="Clothes menu with Add to my wardrobe selected" width="270"> |
+| **Wanted cars** | **Random by style** | **Hair and beard** |
+| <img src="media/example-randy.jpg" alt="Randy's wish list, with Gauntlet Hellfire selected" width="270"> | <img src="media/example-style.jpg" alt="Random by style menu with Luxury selected" width="270"> | <img src="media/example-hair.jpg" alt="Hair and beard menu with Keep my hair selected" width="270"> |
 | **Player** | **Fill up** | **Vehicle** |
 | <img src="media/example-player.jpg" alt="Player menu with god mode on and six stars picked" width="270"> | <img src="media/example-fill.jpg" alt="Fill up menu: everything, Zombix, adrenaline, ammo, armor, focus" width="270"> | <img src="media/example-vehicle.jpg" alt="Vehicle menu with Wanted cars selected" width="270"> |
 
@@ -137,6 +148,7 @@ With no bank account yet, the rest goes to the stash. **Remove $50,000** takes f
 | <kbd>←</kbd> <kbd>→</kbd> or <kbd>Num 4</kbd> <kbd>Num 6</kbd> | Change the stars, or jump a page |
 | <kbd>Enter</kbd> or <kbd>Num 5</kbd> | Select |
 | <kbd>Backspace</kbd> or <kbd>Num 0</kbd> | Back |
+| Mouse | Click selects, the wheel scrolls, right click goes back. While the menu is open the mouse doesn't move the camera |
 | <kbd>Num 9</kbd> <kbd>Num 3</kbd> | Boost or stop the car, once turned on in the menu |
 
 ## Test status
@@ -145,11 +157,31 @@ This is an early version for game build **1.0.2.1**. In the game it has only bee
 
 | Status | Features |
 |---|---|
-| **Works in the game** | The menu, clothes, Add $50,000, No police heat |
+| **Works in the game** | The menu, clothes for Lucia, Add $50,000, Remove $50,000, No police heat |
 | **Works in part** | Give all weapons: the game kept 30 of 96 |
-| **Simulator only, not tried in the game yet** | Wanted cars, Random by style, hair and beard, the newest outfits, Remove $50,000, and everything else |
+| **Simulator only, not tried in the game yet** | Everything new in 0.1.10, the fix for Jason's clothes, wanted cars, Random by style, hair and beard, and everything else |
 
-Some antivirus programs warn about mods that load into a game. The full source is here, and you can build it yourself.
+## Privacy and security
+
+**Neon Trainer collects nothing and sends nothing.** It has no network code, no accounts and no statistics.
+
+| What | Where it stays |
+|---|---|
+| Your switches, favorites and kept hair | `NeonTrainer.settings.ini` in `mods` |
+| ViceHook's log | `ViceHook.log` in `mods`. It can show folder names with your Windows user name: take it out before you share the file |
+| Save backups made by ViceHook | `%LOCALAPPDATA%\ViceHook\save-backups`. Delete the folder if you don't want them |
+
+ViceHook can ask GitHub if there is a newer version. That is off unless you turn it on, and nothing in these downloads does.
+
+**Check your download.** Get it only from this page's [Releases](https://github.com/captainRapipo/NeonHook/releases). Each release lists the SHA-256 of its files. Compare it in PowerShell:
+
+```powershell
+Get-FileHash .\NeonTrainer-VODKA.zip
+```
+
+If it is different, don't run it. Some antivirus programs warn about mods that load into a game. The files are not code-signed, but the full source is here and you can build it yourself.
+
+Favorites shared by others: only use a `NeonTrainer.settings.ini` from someone you trust. It can switch cheats on and dress your character.
 
 <details>
 <summary><b>Build it yourself</b></summary>
@@ -179,7 +211,7 @@ Reports of what works and what doesn't are welcome. They need a free GitHub acco
 | Project | Used for |
 |---|---|
 | [ViceHook](https://github.com/0x000NULL/vicehook) by Ethan Aldrich | Connects the trainer to the game. Included, MIT |
-| [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and contributors | The list of the game's clothes and hair, the way beards are put on, the way to fill Zombix and adrenaline, and what we know about armor and six stars. MIT |
+| [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and contributors | The list of the game's clothes and hair, the way beards are put on, the way to fill Zombix and adrenaline, how auto-drive, bodyguards and the wardrobe work, and what we know about armor and six stars. MIT |
 | [GTA 6 Fits](https://gtafits.com/) and the people who share outfits there | The outfits. The menu names who made each one |
 | [PortWatch VI](https://portwatch-vi.xyz/) | Follows all the launchers |
 

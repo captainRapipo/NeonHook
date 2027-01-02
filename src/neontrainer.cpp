@@ -15,6 +15,7 @@
 #include "weaponlist.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -68,8 +69,43 @@ struct {
     bool infAmmo;
     bool vehGod, boostKeys;
     bool enterSpawned = true, trackSpawned = true;
+    bool fastDrive, guardGod;
+    bool mouse = true, remember = true, keepHair = true;
     int savedMaxWanted;
 } S;
+
+// ---- Kept between games ---------------------------------------------------
+// In NeonTrainer.settings.ini beside the plugin: switches, favorite looks and cars. Not in NeonTrainer.ini, which an update replaces.
+HMODULE g_module;
+std::wstring besidePlugin(const wchar_t* ending) {
+    wchar_t path[1024];
+    const DWORD n = GetModuleFileNameW(g_module, path, 1024);
+    if (!n || n >= 1024) return {};
+    const std::wstring s(path, n);
+    return s.substr(0, s.rfind(L'.')) + ending;
+}
+std::wstring wide(const std::string& s) { return {s.begin(), s.end()}; }  // all that is kept is plain ASCII
+void keep(const char* section, const std::string& key, const std::string& value) {  // an empty VALUE takes the line out
+    WritePrivateProfileStringW(wide(section).c_str(), wide(key).c_str(), value.empty() ? nullptr : wide(value).c_str(), besidePlugin(L".settings.ini").c_str());
+}
+std::string kept(const char* section, const std::string& key) {
+    std::vector<wchar_t> text(16384);
+    const DWORD n = GetPrivateProfileStringW(wide(section).c_str(), wide(key).c_str(), L"", text.data(), static_cast<DWORD>(text.size()), besidePlugin(L".settings.ini").c_str());
+    std::string s;
+    for (DWORD i = 0; i < n; i++) s += static_cast<char>(text[i]);
+    return s;
+}
+std::vector<std::string> split(const std::string& s, char by) {
+    std::vector<std::string> v;
+    for (size_t at = 0; at <= s.size();) {
+        const size_t end = std::min(s.find(by, at), s.size());
+        v.push_back(s.substr(at, end - at));
+        at = end + 1;
+    }
+    return v;
+}
+
+bool g_busy;  // an action is running
 
 // ---- Player ---------------------------------------------------------------
 void restoreHealth() {
@@ -232,7 +268,7 @@ Filled fillItem(const std::string& name, uint32_t item, int most) {
         case items::Result::Unsupported: return {false, name + ": needs game version 1.0.2.1"};
         case items::Result::NotReady: return {false, name + ": not ready, try again in a moment"};
         case items::Result::Refused: return {false, name + ": the game refused"};
-        case items::Result::Faulted: return {false, name + ": off until the game restarts"};
+        case items::Result::Faulted: return {false, name + ": failed. Don't save, load your last save"};
         case items::Result::Added: break;
     }
     int now = before;
@@ -334,15 +370,37 @@ bool inPlace(uint32_t category, Place place) {
             if (hashOf((std::string(form) + name).c_str()) == category) return true;
     return false;
 }
-// 1 a man's body, 0 a woman's, -1 unknown. SHAPE gets the last four bytes of a clothing key for this body: the gender
-// with the key's version, two flags and the end mark.
-int bodyOf(const std::vector<VhWornKey>& worn, uint8_t shape[4]) {
+constexpr uint64_t kJasonBody = 0xFBF1DAE41545B75Dull, kLuciaBody = 0x6B13B6B43F959856ull;  // from Kerosene
+constexpr int kMostOwned = 2700;  // the game has room for 5,700 pieces, both characters' together
+void forgetHair();
+uint64_t modelOf(Ped p) { return vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, p); }  // GET_ENTITY_MODEL
+
+// Who P is: 1 Jason or another man, 0 Lucia or another woman, -1 when the look can't be changed. The two leads are known by
+// their own bodies, as one piece's key can say something else; for anyone else most of the pieces decide. SHAPE gets the last four bytes of
+// a clothing key for this body, the ones most of its pieces have: the gender with the key's version, two flags and the end mark.
+int bodyOf(Ped p, const std::vector<VhWornKey>& worn, uint8_t shape[4]) {
+    std::map<uint32_t, int> votes;
     for (const VhWornKey& w : worn)
-        if (w.hasKey && w.key[11] == 0xFF) {
-            memcpy(shape, w.key + 8, 4);
-            return w.key[8] >> 4 ? 1 : 0;
+        if (uint32_t end; w.hasKey && w.key[11] == 0xFF) memcpy(&end, w.key + 8, 4), votes[end]++;
+    if (votes.empty()) return -1;
+    const auto most = std::max_element(votes.begin(), votes.end(), [](const auto& x, const auto& y) { return x.second < y.second; });
+    memcpy(shape, &most->first, 4);
+    const uint64_t model = modelOf(p);
+    const int body = model == kJasonBody ? 1 : model == kLuciaBody ? 0 : shape[0] >> 4 ? 1 : 0;
+    static uint64_t logged;
+    if (model != logged) {  // once per character, to tell from a log who was taken for whom
+        logged = model;
+        std::string keys;
+        for (const auto& [end, n] : votes) {
+            char one[32];
+            snprintf(one, sizeof one, " %08X x%d", end, n);
+            keys += one;
         }
-    return -1;
+        char line[256];
+        snprintf(line, sizeof line, "Neon Trainer: dressing %s, model %016llX, keys%s", body ? "Jason" : "Lucia", static_cast<unsigned long long>(model), keys.c_str());
+        logLine(line);
+    }
+    return body;
 }
 
 Dressed* dressedNow(Ped p, const std::vector<VhWornKey>& worn) {
@@ -360,7 +418,7 @@ Dressed* dressedNow(Ped p, const std::vector<VhWornKey>& worn) {
 
 // Ready to change P: its own look is kept before the first change. Null, and the player told, when it can't be.
 Dressed* startChange(Ped p, const std::vector<VhWornKey>& before, uint8_t shape[4]) {
-    if (bodyOf(before, shape) < 0) return notifyf("Your look can't be changed now"), nullptr;
+    if (bodyOf(p, before, shape) < 0) return notifyf("Your look can't be changed now"), nullptr;
     if (Dressed* d = dressedNow(p, before)) return d;
     const uint32_t own = outfitSave(p);
     if (!own) return notifyf("Your own look can't be kept, so nothing was changed"), nullptr;
@@ -369,11 +427,13 @@ Dressed* startChange(Ped p, const std::vector<VhWornKey>& before, uint8_t shape[
     return &g_dressed.back();
 }
 
-bool equip(Ped p, Dressed& d, const outfits::Piece& piece, const uint8_t shape[4]) {
+using Key = std::array<uint8_t, 12>;  // all of a piece's key: item, pack and shape
+bool equip(Ped p, Dressed& d, const outfits::Piece& piece, const uint8_t shape[4], const Key* whole = nullptr) {
     constexpr uint32_t kPack = 0x44E21C90;  // the game's default pack
-    uint8_t key[12];
-    memcpy(key, &piece.item, 4), memcpy(key + 4, &kPack, 4), memcpy(key + 8, shape, 4);
-    if (!pedWornEquip(p, key)) return false;
+    Key key;
+    memcpy(&key[0], &piece.item, 4), memcpy(&key[4], &kPack, 4), memcpy(&key[8], shape, 4);
+    if (whole) key = *whole;
+    if (!pedWornEquip(p, key.data())) return false;
     if (!pieceIn(d.put, piece.item)) d.put.push_back(piece);
     return true;
 }
@@ -385,7 +445,13 @@ void forgetGone(Dressed& d) {
     d.put.erase(std::remove_if(d.put.begin(), d.put.end(), gone), d.put.end());
 }
 
-void wear(const std::vector<outfits::Piece>& pieces, const char* name) {
+std::string g_wearing;  // the name of the outfit put on last, for when it is saved
+Ped g_wearer;
+
+constexpr Place kExtras[] = {Place::Hat, Place::Glasses, Place::Mask, Place::Neck, Place::Wrist, Place::Ring, Place::Outer};
+
+// KEYS: a saved look, so each piece has its whole key, and the extras that are not in it come off.
+void wear(const std::vector<outfits::Piece>& pieces, const char* name, const std::vector<Key>* keys = nullptr) {
     const Ped p = me();
     const std::vector<VhWornKey> before = wornBy(p);
     uint8_t shape[4];
@@ -395,9 +461,10 @@ void wear(const std::vector<outfits::Piece>& pieces, const char* name) {
     bool filled[static_cast<int>(Place::Count)] = {};
     std::vector<uint32_t> on;
     int failed = 0;
-    for (const outfits::Piece& piece : pieces) {
-        if (!on.empty() || failed < 2) {  // after two misses the game isn't loading clothes: don't wait for each one
-            if (equip(p, *d, piece, shape)) {
+    for (size_t i = 0; i < pieces.size(); i++) {
+        const outfits::Piece& piece = pieces[i];
+        if (failed < (on.empty() ? 2 : 6)) {  // the game isn't loading clothes then: don't wait for each one
+            if (equip(p, *d, piece, shape, keys ? &(*keys)[i] : nullptr)) {
                 on.push_back(piece.item), filled[static_cast<int>(piece.place)] = true;
                 continue;
             }
@@ -426,10 +493,12 @@ void wear(const std::vector<outfits::Piece>& pieces, const char* name) {
             for (const Place under : {Place::Top, Place::Legs, Place::Outer}) off = off || (dress && inPlace(w.category, under));
             for (int i = 0; i < static_cast<int>(Place::Count) && !off; i++) off = filled[i] && inPlace(w.category, static_cast<Place>(i));
             off = off || (isFilled(Place::Top) && inPlace(w.category, Place::Outer));  // an old jacket would hide the new top
+            for (const Place extra : kExtras) off = off || (keys && extra != Place::Outer && inPlace(w.category, extra));
         }
         if (off) pedWornRemove(p, w.item);
     }
     forgetGone(*d);
+    g_wearing.clear();
     if (failed) notifyf("%s: %d of %d pieces on", name, static_cast<int>(on.size()), static_cast<int>(pieces.size()));
     else notifyf("Wearing: %s", name);
 }
@@ -443,7 +512,29 @@ void ownClothes() {
         if (pieceIn(d->put, w.item) && !has(d->ownItems, w.item)) pedWornRemove(p, w.item);
     outfitRelease(d->own);
     g_dressed.erase(g_dressed.begin() + (d - g_dressed.data()));
+    g_wearing.clear();
+    forgetHair();
     notifyf("Your own look is back");
+}
+
+// Hat, glasses, mask, jewelry and jacket off; the clothes stay. A jacket with nothing under it is the top, so it stays too.
+void removeExtras() {
+    const Ped p = me();
+    const std::vector<VhWornKey> worn = wornBy(p);
+    const bool under = std::any_of(worn.begin(), worn.end(), [](const VhWornKey& w) { return inPlace(w.category, Place::Top) || inPlace(w.category, Place::Dress); });
+    std::vector<uint32_t> extras;
+    for (const VhWornKey& w : worn)
+        for (const Place at : kExtras)
+            if ((at != Place::Outer || under) && inPlace(w.category, at)) extras.push_back(w.item);
+    uint8_t shape[4];
+    if (extras.empty() && !worn.empty()) return notifyf("No extras to take off");
+    Dressed* d = startChange(p, worn, shape);
+    if (!d) return;
+    int off = 0;
+    for (const uint32_t item : extras) off += pedWornRemove(p, item) != FALSE;
+    forgetGone(*d);
+    g_wearing.clear();
+    notifyf(off ? "Extras off" : "The game refused, try again in a moment");
 }
 
 struct Closet {
@@ -455,7 +546,7 @@ Closet closetOf(bool man) {
 }
 bool myCloset(Closet* out) {
     uint8_t shape[4];
-    const int body = bodyOf(wornBy(me()), shape);
+    const int body = bodyOf(me(), wornBy(me()), shape);
     if (body < 0) return notifyf("Your look can't be changed now"), false;
     *out = closetOf(body == 1);
     return true;
@@ -467,11 +558,16 @@ int randomBelow(int n) {
     return static_cast<int>(seed % static_cast<uint64_t>(n));
 }
 
+void wearKnown(const outfits::Outfit& o) {
+    wear({o.pieces, o.pieces + o.count}, o.name);
+    g_wearing = o.name, g_wearer = me();
+}
+
 void wearOutfit(const outfits::Outfit& o, bool man) {
     uint8_t shape[4];
-    const int body = bodyOf(wornBy(me()), shape);
+    const int body = bodyOf(me(), wornBy(me()), shape);
     if (body >= 0 && (body == 1) != man) return notifyf(man ? "This one only fits Jason" : "This one only fits Lucia");
-    wear({o.pieces, o.pieces + o.count}, o.name);
+    wearKnown(o);
 }
 
 // Any outfit for this character, or one of a style; not the same one twice in a row
@@ -484,7 +580,7 @@ void randomOutfit(int styles) {
         if ((c.list[i].styles & styles) && &c.list[i] != last) from.push_back(&c.list[i]);
     if (from.empty()) return notifyf("No outfit in this style");
     last = from[static_cast<size_t>(randomBelow(static_cast<int>(from.size())))];
-    wear({last->pieces, last->pieces + last->count}, last->name);
+    wearKnown(*last);
 }
 
 // The top, the trousers, the shoes and the extras, each from any outfit that has them
@@ -509,7 +605,7 @@ void mixAndMatch() {
 // Anything from the game's whole catalogue. The basics always, the rest now and then, so it still looks like an outfit.
 void randomFromAll() {
     uint8_t shape[4];
-    const int body = bodyOf(wornBy(me()), shape);
+    const int body = bodyOf(me(), wornBy(me()), shape);
     if (body < 0) return notifyf("Your look can't be changed now");
     const outfits::Rail* rails = body == 1 ? outfits::kJasonRails : outfits::kLuciaRails;
     const size_t count = body == 1 ? std::size(outfits::kJasonRails) : std::size(outfits::kLuciaRails);
@@ -528,6 +624,151 @@ void randomFromAll() {
         if (randomBelow(100) < percent) look.push_back({r.place, r.items[randomBelow(r.count)]});
     }
     wear(look, "a random look");
+}
+
+// Only what the lists here have for this character goes into a save
+bool fitsInWardrobe(uint32_t item, bool man) {
+    const Closet c = closetOf(man);
+    for (int i = 0; i < c.count; i++)
+        if (std::any_of(c.list[i].pieces, c.list[i].pieces + c.list[i].count, [&](const outfits::Piece& x) { return x.item == item; })) return true;
+    const outfits::Rail* rails = man ? outfits::kJasonRails : outfits::kLuciaRails;
+    const size_t count = man ? std::size(outfits::kJasonRails) : std::size(outfits::kLuciaRails);
+    return std::any_of(rails, rails + count, [&](const outfits::Rail& r) { return std::find(r.items, r.items + r.count, item) != r.items + r.count; });
+}
+
+// The clothes worn now into the game's own wardrobe, where they stay with the save: first the way the shops give a piece, and
+// what that turns down through the game's purchase, with no price. Both, and the pauses, are as Kerosene does it.
+void addToWardrobe() {
+    const Ped p = me();
+    const uint64_t model = modelOf(p);
+    if (model != kJasonBody && model != kLuciaBody) return notifyf("Only Jason and Lucia have a wardrobe");
+    std::vector<uint32_t> pieces;
+    for (const VhWornKey& w : wornBy(p))
+        for (int i = 0; i < static_cast<int>(Place::Hair); i++)
+            if (inPlace(w.category, static_cast<Place>(i))) {
+                pieces.push_back(w.item);
+                break;
+            }
+    if (pieces.empty()) return notifyf("Your look can't be read now");
+    // Past the game's own room for clothes the save would lose some
+    const int owned = wardrobeItems(p, nullptr, 0);
+    if (owned < 0) return notifyf("The wardrobe can't be read now, nothing was added");
+    if (owned > kMostOwned) return notifyf("The wardrobe is nearly full, nothing was added");
+
+    const Hash who = model == kJasonBody ? 0x072B3FF4 : 0xD058819F;  // player_jason, player_lucia
+    const Hash outfit = PERSCHAR::_GET_PERSCHAR_OUTFIT(who);
+    const auto arrived = [&](uint32_t item) {
+        for (int i = 0; i < 20; i++) {
+            if (itemCount(p, item) > 0) return true;
+            WAIT(50);
+        }
+        return false;
+    };
+    notifyf("Adding your clothes to the wardrobe");
+    int added = 0, had = 0, refused = 0;
+    bool faulted = false;
+    const auto here = [&] { return ENTITY::DOES_ENTITY_EXIST(p) && me() == p; };
+    for (const uint32_t item : pieces) {
+        if (!here() || faulted) break;
+        if (itemCount(p, item) > 0) {
+            had++;
+            continue;
+        }
+        if (!fitsInWardrobe(item, model == kJasonBody)) {
+            refused++;
+            continue;
+        }
+        giveItem(p, item, 1);
+        bool in = arrived(item) || (here() && arrived(item));  // a slow one gets its time, so that none is given twice
+        if (!in && here() && itemCount(p, item) == 0) {
+            const items::Result r = items::add(p, item, 1);
+            faulted = r == items::Result::Faulted;
+            if (r == items::Result::Added) in = arrived(item);
+        }
+        ++(in ? added : refused);
+        WAIT(600);  // two changes closer together have crashed the game
+    }
+    // A piece the wardrobe refuses can be left as the whole outfit the game dresses this character in
+    if (PERSCHAR::_GET_PERSCHAR_OUTFIT(who) != outfit) PERSCHAR::_SET_PERSCHAR_OUTFIT(who, outfit);
+    if (faulted) return notifyf("Something went wrong. Don't save: load your last save");
+    if (refused) notifyf("In the wardrobe: %d of %d pieces", added + had, static_cast<int>(pieces.size()));
+    else notifyf(added ? "In your wardrobe now: see Tops, Bottoms and Footwear" : "All of it was in your wardrobe already");
+}
+
+// ---- Saved looks ----------------------------------------------------------
+std::string hex(const void* data, size_t n) {
+    std::string s;
+    for (size_t i = 0; i < n; i++) {
+        char two[3];
+        snprintf(two, sizeof two, "%02X", static_cast<const uint8_t*>(data)[i]);
+        s += two;
+    }
+    return s;
+}
+bool unhex(const std::string& s, void* data, size_t n) {
+    if (s.size() != n * 2 || s.find_first_not_of("0123456789ABCDEF") != std::string::npos) return false;
+    for (size_t i = 0; i < n; i++) static_cast<uint8_t*>(data)[i] = static_cast<uint8_t>(strtoul(s.substr(i * 2, 2).c_str(), nullptr, 16));
+    return true;
+}
+
+struct Look {
+    std::string name;
+    bool man;
+    std::vector<outfits::Piece> pieces;
+    std::vector<Key> keys;  // of each piece
+};
+std::string writeLook(const Look& l) {
+    std::string s = l.man ? "J|" : "L|";
+    for (size_t i = 0; i < l.pieces.size(); i++) s += (i ? "," : "") + std::to_string(static_cast<int>(l.pieces[i].place)) + ":" + hex(l.keys[i].data(), 12);
+    return s;
+}
+bool readLook(const std::vector<std::string>& f, Look* l) {
+    l->man = f[0] == "J";
+    const std::vector<std::string> pieces = split(f[1], ',');
+    if (pieces.size() > 96) return false;  // more than anyone can wear: not a file of ours
+    for (const std::string& one : pieces) {
+        const std::vector<std::string> part = split(one, ':');
+        Key key;
+        const int place = atoi(part[0].c_str());
+        if (part.size() != 2 || place < 0 || place >= static_cast<int>(Place::Count) || !unhex(part[1], key.data(), 12) || key[11] != 0xFF) return false;
+        uint32_t item;
+        memcpy(&item, key.data(), 4);
+        l->pieces.push_back({static_cast<Place>(place), item}), l->keys.push_back(key);
+    }
+    return true;
+}
+// What P wears in the places FIRST to LAST
+Look lookOf(Ped p, Place first, Place last) {
+    const std::vector<VhWornKey> worn = wornBy(p);
+    uint8_t shape[4];
+    const int body = bodyOf(p, worn, shape);
+    Look l;
+    l.man = body == 1;
+    for (const VhWornKey& w : worn) {
+        for (int i = static_cast<int>(first); body >= 0 && w.hasKey && i <= static_cast<int>(last); i++) {
+            if (!inPlace(w.category, static_cast<Place>(i))) continue;
+            Key key;
+            memcpy(key.data(), w.key, 12);
+            l.pieces.push_back({static_cast<Place>(i), w.item}), l.keys.push_back(key);
+            break;
+        }
+    }
+    return l;
+}
+Look hairOf(Ped p) { return lookOf(p, Place::Hair, Place::BeardColor); }
+
+// The hair and beard picked here, for after a load: the game then shows its own again.
+const char* leadName(Ped p) {
+    const uint64_t model = modelOf(p);
+    return model == kJasonBody ? "Jason" : model == kLuciaBody ? "Lucia" : nullptr;
+}
+void keepHair() {
+    const char* who = leadName(me());
+    if (!S.keepHair || !who) return;
+    if (const Look l = hairOf(me()); !l.pieces.empty()) keep("Kept hair", who, writeLook(l));
+}
+void forgetHair() {
+    if (const char* who = leadName(me())) keep("Kept hair", who, "");
 }
 
 // ---- Hair and beard -------------------------------------------------------
@@ -571,7 +812,7 @@ bool groom(Place place, const std::vector<uint32_t>& items) {
 
 bool isMan(bool man) {
     uint8_t shape[4];
-    const int body = bodyOf(wornBy(me()), shape);
+    const int body = bodyOf(me(), wornBy(me()), shape);
     if (body < 0) return notifyf("Your look can't be changed now"), false;
     if ((body == 1) != man) return notifyf(man ? "This one only fits Jason" : "This one only fits Lucia"), false;
     return true;
@@ -584,6 +825,7 @@ bool wearsIn(Place place) {
 void wearHair(const hair::Style& h, bool man) {
     if (!isMan(man) || !groom(Place::Hair, {h.item})) return;
     if (wearsIn(Place::HairColor)) rebuildLook(me());
+    keepHair();
     notifyf("Hair: %s", h.name);
 }
 
@@ -598,12 +840,13 @@ void wearHairColor(const hair::Style& c) {
     const bool shows = std::any_of(worn.begin(), worn.end(), [&](const VhWornKey& w) { return listed(w.item); });
     if (!groom(Place::HairColor, {c.item})) return;
     rebuildLook(me());
+    keepHair();
     notifyf(shows ? "Hair color: %s" : "%s is on. If it doesn't show, pick a hairstyle first", c.name);
 }
 
 void randomHair() {
     uint8_t shape[4];
-    const int body = bodyOf(wornBy(me()), shape);
+    const int body = bodyOf(me(), wornBy(me()), shape);
     if (body < 0) return notifyf("Your look can't be changed now");
     const hair::Style& h = body == 1 ? hair::kJasonHair[randomBelow(static_cast<int>(std::size(hair::kJasonHair)))]
                                      : hair::kLuciaHair[randomBelow(static_cast<int>(std::size(hair::kLuciaHair)))];
@@ -611,6 +854,7 @@ void randomHair() {
     if (!groom(Place::Hair, {h.item})) return;
     const bool colored = groom(Place::HairColor, {c.item});
     rebuildLook(me());
+    keepHair();
     notifyf(colored ? "Hair: %s, %s" : "Hair: %s", h.name, c.name);
 }
 
@@ -626,7 +870,7 @@ std::vector<uint32_t> beardOn(Ped p) {
 std::vector<uint32_t> beardPieces(uint32_t item) {
     static std::map<std::pair<uint64_t, uint32_t>, std::vector<uint32_t>> known;
     const Ped p = me();
-    const uint64_t model = vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, p);  // GET_ENTITY_MODEL
+    const uint64_t model = modelOf(p);
     if (const auto k = known.find({model, item}); k != known.end()) return k->second;
     Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
     at.z -= 25;
@@ -659,7 +903,7 @@ std::vector<uint32_t> beardPieces(uint32_t item) {
         if (beardOn(h).empty()) dressed({});
     }
     if (ENTITY::DOES_ENTITY_EXIST(h)) {
-        Ped ref = h;  // the native clears it
+        alignas(16) Ped ref = h;  // the native clears it
         PED::DELETE_PED(reinterpret_cast<Any>(&ref));
     }
     if (!found.empty()) known[{model, item}] = found;
@@ -674,15 +918,75 @@ void wearBeard(const hair::Style& b) {
     if (pieces.empty()) return notifyf("The game didn't make this beard, try again");
     if (!groom(Place::Beard, pieces)) return;
     if (wearsIn(Place::BeardColor)) rebuildLook(me());
+    keepHair();
     notifyf("Beard: %s", b.name);
 }
 void shave() {
-    if (isMan(true) && groom(Place::Beard, {})) notifyf("Clean shaven");
+    if (!isMan(true) || !groom(Place::Beard, {})) return;
+    keepHair();
+    notifyf("Clean shaven");
 }
 void wearBeardColor(const hair::Style& c) {
     if (!isMan(true) || !groom(Place::BeardColor, {c.item})) return;
     rebuildLook(me());
+    keepHair();
     notifyf("Beard color: %s", c.name);
+}
+
+std::vector<uint32_t> itemsIn(const Look& l, Place place) {
+    std::vector<uint32_t> v;
+    for (const outfits::Piece& x : l.pieces) if (x.place == place) v.push_back(x.item);
+    std::sort(v.begin(), v.end());
+    return v;
+}
+// A saved hairstyle, its color, beard and beard color. What is right already stays as it is.
+bool putHair(const Look& l) {
+    bool changed = false;
+    for (const Place place : {Place::Hair, Place::HairColor, Place::Beard, Place::BeardColor}) {
+        const std::vector<uint32_t> want = itemsIn(l, place);
+        if (want == itemsIn(hairOf(me()), place) || (want.empty() && place == Place::Hair)) continue;
+        if (!groom(place, want)) return false;
+        changed = true;
+    }
+    if (changed && (!itemsIn(l, Place::HairColor).empty() || !itemsIn(l, Place::BeardColor).empty())) rebuildLook(me());
+    return true;
+}
+void wearSavedHair(const Look& l) {
+    if (!isMan(l.man) || !putHair(l)) return;
+    keepHair();
+    notifyf("Hair: %s", l.name.c_str());
+}
+
+bool keptHair(Look* l) {
+    const char* who = leadName(me());
+    const std::vector<std::string> line = split(who ? kept("Kept hair", who) : "", '|');
+    if (line.size() != 2 || !readLook(line, l)) return false;
+    // It goes on by itself, so only what this menu offers, or what is on already
+    const Look now = hairOf(me());
+    const auto listed = [](const hair::Style* list, size_t n, uint32_t item) { return std::any_of(list, list + n, [&](const hair::Style& h) { return h.item == item; }); };
+    for (const outfits::Piece& x : l->pieces) {
+        bool known = pieceIn(now.pieces, x.item) != nullptr;
+        if (x.place == Place::Hair) known = known || (l->man ? listed(hair::kJasonHair, std::size(hair::kJasonHair), x.item) : listed(hair::kLuciaHair, std::size(hair::kLuciaHair), x.item));
+        else if (x.place == Place::HairColor) known = known || listed(hair::kHairColors, std::size(hair::kHairColors), x.item);
+        else if (x.place == Place::BeardColor) known = known || listed(hair::kBeardColors, std::size(hair::kBeardColors), x.item);
+        else if (x.place == Place::Beard) known = known || (l->man && l->pieces.size() <= 24);
+        if (!known) return false;
+    }
+    return true;
+}
+// A mark in the file while it goes on. Still there at the next start: the game closed on it, so it isn't tried again.
+ULONGLONG g_hairMark;
+void hairBack() {
+    Look l;
+    if (!keptHair(&l)) return;
+    keep("Kept hair", "going on", "1");
+    if (putHair(l)) notifyf("Your hair is back");
+    g_hairMark = GetTickCount64();
+}
+void checkHairMark() {
+    if (kept("Kept hair", "going on").empty()) return;
+    for (const char* line : {"going on", "Jason", "Lucia"}) keep("Kept hair", line, "");
+    notifyf("The game closed while your hair went back on, so it was forgotten");
 }
 
 // ---- Vehicles -------------------------------------------------------------
@@ -774,15 +1078,23 @@ const SpawnModel* modelNamed(const char* name) {
     return nullptr;
 }
 
-void spawnCar(const SpawnModel& m, const std::string& name) {
+const SpawnModel* modelOfKey(uint64_t key) {
+    for (int g = 0; g < kVehicles.count; g++)
+        for (int i = 0; i < kVehicles.groups[g].count; i++)
+            if (kVehicles.groups[g].models[i].key == key) return &kVehicles.groups[g].models[i];
+    return nullptr;
+}
+
+Vehicle spawnCar(uint64_t model, const std::string& name) {
     const Entity from = mover();
     const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(from, vec(0, 6.f, 0.5f));
     Vehicle v{};
-    if (!spawnVehicle(m.key, at, ENTITY::GET_ENTITY_HEADING(from), &v))
-        return notifyf("The game refused %s (see ViceHook.log)", name.c_str());
+    if (!spawnVehicle(model, at, ENTITY::GET_ENTITY_HEADING(from), &v))
+        return notifyf("The game refused %s (see ViceHook.log)", name.c_str()), Vehicle{};
     if (S.trackSpawned) track(v);
     if (S.enterSpawned) PED::SET_PED_INTO_VEHICLE(me(), v, -1);
     notifyf("Spawned %s", name.c_str());
+    return v;
 }
 
 // Runs F on the player's vehicle, or says there is none.
@@ -806,6 +1118,137 @@ void repair(Vehicle v) {
 void flip(Vehicle v) {
     const Vector3 r = ENTITY::GET_ENTITY_ROTATION(v, 2);
     ENTITY::SET_ENTITY_ROTATION(v, vec(0, 0, r.z), 2, TRUE);
+}
+
+// ---- Auto-drive -----------------------------------------------------------
+// The game's own driver takes the wheel for the player, as in Kerosene's Auto Drive (MIT, see third_party/kerosene/LICENSE):
+// wandering along the route of the map's waypoint, or, when that gets no closer, straight to the road nearest to it.
+struct Drive {
+    enum Mode { Off, Route, Road, Cruise, Halt } mode = Off;
+    Vehicle car;
+    Vector3 to;
+    float best = 0;  // the nearest it has come, and when: no progress for long means another way is needed
+    ULONGLONG since = 0, bestAt = 0, checkAt = 0;
+    int tries = 0;
+    bool slow = false;
+} D;
+
+float flat(Vector3 a, Vector3 b) { return std::hypot(a.x - b.x, a.y - b.y); }
+
+bool roadNear(Vector3 at, float z, Vector3* out) {
+    for (const float height : {at.z, z}) {
+        alignas(16) float pos[8] = {}, heading[8] = {};
+        if (!PATHFIND::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING(vec(at.x, at.y, height), reinterpret_cast<Any>(pos), reinterpret_cast<Any>(heading), 1, 3.f, FALSE)) continue;
+        if (pos[0] == 0 && pos[1] == 0) continue;
+        *out = vec(pos[0], pos[1], pos[2]);
+        return true;
+    }
+    return false;
+}
+
+void driveTask() {
+    if (D.mode == Drive::Halt) return;
+    const Ped p = me();
+    // Calm keeps to the lanes, stops for people and lights; fast only tries not to hit anything
+    const uint32_t style = S.fastDrive ? 0x180036 : 786603;
+    const float speed = D.slow ? 11.f : S.fastDrive ? 28.f : 16.5f;
+    PED::SET_DRIVER_ABILITY(p, 1.f);
+    PED::SET_DRIVER_AGGRESSIVENESS(p, S.fastDrive ? 0.6f : 0.f);
+    if (D.mode == Drive::Road) {
+        Vector3 road = D.to;
+        roadNear(D.to, ENTITY::GET_ENTITY_COORDS(D.car, FALSE).z, &road);
+        TASK::TASK_VEHICLE_DRIVE_TO_COORD(p, D.car, road, speed, 1, 0, static_cast<int>(style), 7.5f, -1.f);
+        return;
+    }
+    const uint32_t route = D.mode == Drive::Route ? 0x4000000 : 0;  // follow the waypoint's route
+    TASK::TASK_VEHICLE_DRIVE_WANDER(p, D.car, speed, style | route, route != 0);
+    TASK::SET_DRIVE_TASK_DRIVING_STYLE(p, style | route);
+    TASK::SET_DRIVE_TASK_CRUISE_SPEED(p, speed);
+}
+
+void headFor(Vector3 to) {
+    D.to = to, D.best = flat(ENTITY::GET_ENTITY_COORDS(D.car, FALSE), to), D.bestAt = GetTickCount64(), D.tries = 0, D.slow = false;
+    D.mode = Drive::Route;
+    driveTask();
+}
+
+bool takeWheel() {
+    const Vehicle v = myVehicle();
+    if (!v.valid() || VEHICLE::GET_PED_IN_VEHICLE_SEAT(v, -1) != me()) return notifyf("Sit at the wheel of a car first"), false;
+    const Hash model = ENTITY::GET_ENTITY_MODEL(v);
+    if (VEHICLE::IS_THIS_MODEL_A_BOAT(model) || VEHICLE::IS_THIS_MODEL_A_HELI(model) || VEHICLE::IS_THIS_MODEL_A_PLANE(model))
+        return notifyf("Only on the road"), false;
+    D = Drive{};
+    D.car = v, D.since = GetTickCount64();
+    return true;
+}
+
+void driveToWaypoint() {
+    if (!HUD::IS_WAYPOINT_ACTIVE()) return notifyf("Set a waypoint on the map first");
+    if (!takeWheel()) return;
+    headFor(MAP::_GET_WAYPOINT_COORDS());
+    notifyf("Driving to the waypoint");
+}
+void cruise() {
+    if (!takeWheel()) return;
+    D.mode = Drive::Cruise;
+    driveTask();
+    notifyf("Cruising around");
+}
+
+void endDrive(const char* why, bool roll) {
+    TASK::CLEAR_PED_TASKS(me(), FALSE, FALSE);
+    D.mode = roll ? Drive::Halt : Drive::Off;
+    notifyf("%s", why);
+}
+void stopDriving() {
+    if (D.mode == Drive::Off) return notifyf("Auto-drive is off");
+    endDrive("Auto-drive off", true);
+}
+
+bool playerDrives(bool menu) {  // W, A, S, D, Space, a trigger, or the arrows when the menu isn't using them
+    for (const int k : {0x57, 0x41, 0x53, 0x44, VK_SPACE}) if (keyIsDown(k)) return true;
+    if (!menu) for (const int k : {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT}) if (keyIsDown(k)) return true;
+    VhPad pad{};
+    return getPadState(&pad) && (pad.leftTrigger > 60 || pad.rightTrigger > 60);
+}
+
+bool menuOpen();
+void tickDrive() {
+    if (D.mode == Drive::Off) return;
+    const ULONGLONG now = GetTickCount64();
+    const Vehicle v = myVehicle();
+    if (v != D.car || VEHICLE::GET_PED_IN_VEHICLE_SEAT(v, -1) != me()) {  // got out, or the story took over
+        D.mode = Drive::Off;
+        return notifyf("Auto-drive off");
+    }
+    if (now - D.since > 700 && playerDrives(menuOpen())) {
+        if (D.mode == Drive::Halt) return void(D.mode = Drive::Off);
+        return endDrive("You have the wheel", false);
+    }
+    if (now < D.checkAt) return;
+    if (D.mode == Drive::Halt) {
+        D.checkAt = now + 100;
+        const float speed = ENTITY::GET_ENTITY_SPEED(v);
+        VEHICLE::SET_VEHICLE_FORWARD_SPEED(v, speed > 1.5f ? speed * 0.75f : 0.f, FALSE);
+        if (speed <= 1.5f) D.mode = Drive::Off;
+        return;
+    }
+    D.checkAt = now + 500;
+    if (D.mode == Drive::Cruise) return;
+
+    const float left = flat(ENTITY::GET_ENTITY_COORDS(v, FALSE), D.to);
+    if (!HUD::IS_WAYPOINT_ACTIVE())  // the game takes it off the map itself when the car is nearly there
+        return left < 80 ? endDrive("You have arrived", true) : endDrive("The waypoint is gone", true);
+    if (const Vector3 to = MAP::_GET_WAYPOINT_COORDS(); flat(to, D.to) > 5) return headFor(to);
+    if (left < 15) return endDrive("You have arrived", true);
+    if (left < 80 && !D.slow) D.slow = true, TASK::SET_DRIVE_TASK_CRUISE_SPEED(me(), 11.f);
+    if (left < D.best - 25) D.best = left, D.bestAt = now;
+    if (now - D.bestAt < 45000) return;
+    if (++D.tries > 3) return endDrive("No way there by road", true);
+    D.mode = D.mode == Drive::Route ? Drive::Road : Drive::Route;
+    D.best = left, D.bestAt = now;
+    driveTask();
 }
 
 // ---- Teleport -------------------------------------------------------------
@@ -886,6 +1329,200 @@ const Weather kWeathers[] = {
     {"Sandstorm", "SandStorm"},
 };
 
+// ---- Bodyguards -----------------------------------------------------------
+// Private security from the game's own people, on the player's side. How they are set up, and the numbers of the combat
+// switches on this build, are from Kerosene's bodyguards (MIT, see third_party/kerosene/LICENSE).
+struct GuardGun {
+    const char* name;
+    uint32_t key;
+};
+constexpr GuardGun kGuardGuns[] = {
+    {"Vom Feuer VF5C", 0xEDDA1BF8}, {"Kozlov KZ-59", 0x5DD5E66D}, {"Goodwin Comshot 12", 0x8A47693C}, {"Moreland 850", 0xF238661C}, {"Klose K17 Pistol", 0x5875B5DC}};
+const GuardGun* g_guardGun = kGuardGuns;
+constexpr uint64_t kGuardModels[] = {0x338C29CB996D7D58, 0x1DB6838691F188B1, 0x416BE529F9324D33, 0x624C16A7FC448480, 0x0CF7D6E42B585A9F, 0xF63449A8E51DB6A3, 0x3B0B638338D40714};
+constexpr size_t kMaxGuards = 6;
+
+struct Guard {
+    Ped ped;
+    enum Order { None, Follow, Fight, Board, Leave } order = None;
+    Ped foe;
+    float pace = 0;
+    ULONGLONG at = 0;  // when the order was given
+};
+std::vector<Guard> g_guards;
+Ped g_boss;  // who they guard: the character being played
+
+Vector3 guardSlot(size_t i) {  // two by two behind the player
+    const float row = static_cast<float>(i / 2);
+    return vec((i % 2 ? 1.f : -1.f) * (1.4f + row * 0.5f), -1.2f - row * 1.4f, 0);
+}
+
+void removeGuard(Guard& g) {
+    if (!ENTITY::DOES_ENTITY_EXIST(g.ped)) return;
+    alignas(16) Ped ref = g.ped;  // the native clears it
+    PED::DELETE_PED(reinterpret_cast<Any>(&ref));
+}
+
+void joinSide(Ped p, Ped boss) {
+    const Hash side = PED::GET_PED_RELATIONSHIP_GROUP_HASH(boss);
+    PED::SET_PED_RELATIONSHIP_GROUP_HASH(p, side);
+    PED::SET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH(p, side);
+    ENTITY::SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP(p, FALSE, side);
+    const auto group = PED::GET_PED_GROUP_INDEX(boss);
+    PED::SET_PED_AS_GROUP_MEMBER(p, group);
+    PED::SET_PED_CAN_TELEPORT_TO_GROUP_LEADER(p, group, FALSE);
+}
+
+void trainGuard(Ped p) {
+    LAW::_SET_PED_LAW_BEHAVIOUR(p, 0);
+    PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(p, TRUE);
+    PED::SET_PED_KEEP_TASK(p, TRUE);
+    ENTITY::SET_ENTITY_MAX_HEALTH(p, 400);
+    ENTITY::SET_ENTITY_HEALTH(p, 400, Entity{}, FALSE, FALSE);
+    PED::SET_PED_ACCURACY(p, 65);
+    PED::SET_PED_SHOOT_RATE(p, 100);
+    PED::SET_PED_COMBAT_ABILITY(p, 2);   // professional
+    PED::SET_PED_COMBAT_MOVEMENT(p, 2);  // goes for the other one
+    PED::SET_PED_COMBAT_RANGE(p, 2);
+    // They always fight, also with their fists and from a car, don't shoot through a friend, never flee, arrest or execute
+    for (const int on : {7, 17, 23, 38, 42, 43, 48, 50, 61, 75, 113, 115, 127}) PED::SET_PED_COMBAT_ATTRIBUTES(p, on, TRUE);
+    for (const int off : {8, 13, 15, 19, 22, 25, 64, 65, 76, 90, 102, 122, 123, 124, 144, 145, 161}) PED::SET_PED_COMBAT_ATTRIBUTES(p, off, FALSE);
+    for (const int never : {7, 8, 12, 69}) PED::SET_COMBAT_FLOAT(p, never, 0.f);  // flinch, run as the last one, drop the gun, stumble
+}
+
+void protectGuards() {
+    for (const Guard& g : g_guards)
+        if (ENTITY::DOES_ENTITY_EXIST(g.ped)) ENTITY::SET_ENTITY_INVINCIBLE(g.ped, S.guardGod);
+}
+
+void callGuard() {
+    if (g_guards.size() >= kMaxGuards) return notifyf("Six bodyguards is the most");
+    const Ped boss = me();
+    const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(mover(), guardSlot(g_guards.size()));
+    Ped p{};
+    if (!spawnPed(kGuardModels[randomBelow(static_cast<int>(std::size(kGuardModels)))], at, ENTITY::GET_ENTITY_HEADING(boss), &p) || !ENTITY::DOES_ENTITY_EXIST(p))
+        return notifyf("The game sent nobody, try again");
+    ENTITY::SET_ENTITY_AS_MISSION_ENTITY(p, TRUE, TRUE);
+    joinSide(p, boss);
+    trainGuard(p);
+    Guard g;
+    g.ped = p;
+    g_guards.push_back(g);  // before the weapon, which takes a moment: a reload in between finds and removes them
+    if (S.guardGod) protectGuards();
+    const bool armed = giveWeapon(p, g_guardGun->key) != FALSE;
+    notifyf(armed ? "Bodyguard %d is with you" : "Bodyguard %d is with you, without a weapon", static_cast<int>(g_guards.size()));
+}
+
+void dismissGuards() {
+    if (g_guards.empty()) return notifyf("You have no bodyguards");
+    for (Guard& g : g_guards) removeGuard(g);
+    g_guards.clear();
+    notifyf("Your bodyguards went home");
+}
+
+void placeBehind(Guard& g, size_t i) {
+    Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), guardSlot(i));
+    at.z = ENTITY::GET_ENTITY_COORDS(me(), FALSE).z;
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(g.ped, at, FALSE, FALSE, FALSE, 0.f);
+    g.order = Guard::None;
+}
+void gatherGuards() {
+    if (g_guards.empty()) return notifyf("You have no bodyguards");
+    if (myVehicle().valid()) return notifyf("They get in where there is a seat");
+    for (size_t i = 0; i < g_guards.size(); i++)
+        if (!PED::IS_PED_SITTING_IN_ANY_VEHICLE(g_guards[i].ped)) placeBehind(g_guards[i], i);
+}
+
+// Whoever fights the player or a bodyguard, nearest first
+std::vector<Ped> foesNear(Ped boss) {
+    Entity around[48];
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(boss, FALSE);
+    const int n = std::clamp(worldGetNear(VH_WORLD_PEDS, &at, 60.f, around, 48), 0, 48);
+    std::vector<Ped> foes;
+    for (int i = 0; i < n && foes.size() < 8; i++) {
+        const Ped x = around[i];
+        const auto is = [x](const Guard& g) { return g.ped == x; };
+        if (x == boss || std::any_of(g_guards.begin(), g_guards.end(), is) || ENTITY::GET_ENTITY_HEALTH(x) <= 20) continue;  // at 20 they are down
+        if (PED::IS_PED_IN_COMBAT(x, boss) || std::any_of(g_guards.begin(), g_guards.end(), [x](const Guard& g) { return PED::IS_PED_IN_COMBAT(x, g.ped) != FALSE; })) foes.push_back(x);
+    }
+    return foes;
+}
+
+void tickGuards() {  // twice a second
+    if (g_guards.empty()) return;
+    const ULONGLONG now = GetTickCount64();
+    const Ped boss = me();
+    for (size_t i = g_guards.size(); i-- > 0;) {
+        Guard& g = g_guards[i];
+        const bool exists = ENTITY::DOES_ENTITY_EXIST(g.ped) != FALSE;
+        if (exists && ENTITY::GET_ENTITY_HEALTH(g.ped) > 20 && !ENTITY::IS_ENTITY_DEAD(g.ped)) continue;
+        if (exists) {  // the game may clear the body away
+            alignas(16) Ped ref = g.ped;
+            ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&ref));
+            notifyf("A bodyguard is down");
+        }
+        g_guards.erase(g_guards.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+    if (g_guards.empty() || ENTITY::IS_ENTITY_DEAD(boss)) return;
+    if (boss != g_boss) {
+        g_boss = boss;
+        for (Guard& g : g_guards) joinSide(g.ped, boss), g.order = Guard::None;
+    }
+    if (S.guardGod) protectGuards();
+
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(boss, FALSE);
+    const Vehicle car = PED::IS_PED_SITTING_IN_ANY_VEHICLE(boss) ? myVehicle() : Vehicle{};
+    const float speed = ENTITY::GET_ENTITY_SPEED(boss), pace = speed < 2.f ? 1.f : speed < 4.5f ? 2.f : 3.f;
+    const bool canLand = !car.valid() && !g_busy && !ENTITY::IS_ENTITY_IN_AIR(boss);  // not while a teleport holds the player in the sky
+    const std::vector<Ped> foes = foesNear(boss);
+    const int seats = car.valid() ? VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS(car) : 0;
+    int nextSeat = 0;
+
+    for (size_t i = 0; i < g_guards.size(); i++) {
+        Guard& g = g_guards[i];
+        const auto due = [&](Guard::Order o, ULONGLONG again) {  // a new order, or the same one again after a while
+            if (g.order == o && now - g.at < again) return false;
+            g.order = o, g.at = now;
+            return true;
+        };
+        const bool riding = PED::IS_PED_SITTING_IN_ANY_VEHICLE(g.ped) != FALSE;
+        if (car.valid() && !riding) {
+            while (nextSeat < seats && !VEHICLE::IS_VEHICLE_SEAT_FREE(car, nextSeat)) nextSeat++;
+            if (nextSeat < seats) {
+                if (due(Guard::Board, 2000)) PED::SET_PED_INTO_VEHICLE(g.ped, car, nextSeat);
+                nextSeat++;
+                continue;
+            }
+        }
+        if (!car.valid() && riding) {
+            if (due(Guard::Leave, 4000)) TASK::TASK_LEAVE_ANY_VEHICLE(g.ped, 0, 0);
+            continue;
+        }
+        const Vector3 is = ENTITY::GET_ENTITY_COORDS(g.ped, FALSE);
+        const float away = flat(is, at) + std::fabs(is.z - at.z);
+        if (away > 60 && canLand) {
+            placeBehind(g, i);
+            continue;
+        }
+        if (!foes.empty()) {
+            if (std::find(foes.begin(), foes.end(), g.foe) == foes.end()) g.foe = foes[i % foes.size()], g.order = Guard::None;  // each their own
+            if (g.order != Guard::Fight || !PED::IS_PED_IN_COMBAT(g.ped, g.foe))
+                if (due(Guard::Fight, 4000)) TASK::TASK_COMBAT_PED(g.ped, g.foe, 0, 0, 0, 0);
+            continue;
+        }
+        if (riding) {
+            g.order = Guard::None;
+            continue;
+        }
+        const float step = std::max(pace, away > 12 ? 3.f : away > 6 ? 2.f : 1.f);
+        if (step != g.pace) g.order = g.order == Guard::Follow ? Guard::None : g.order;
+        if (due(Guard::Follow, away > 5 ? 5000 : 20000)) {
+            g.pace = step;
+            TASK::TASK_FOLLOW_TO_OFFSET_OF_ENTITY(g.ped, boss, guardSlot(i), step, -1, 0.75f, TRUE, FALSE, FALSE, FALSE, FALSE);
+        }
+    }
+}
+
 // ---- Menu -----------------------------------------------------------------
 struct Item {
     std::string label;
@@ -899,19 +1536,27 @@ struct Item {
 struct Page {
     std::string title;
     std::vector<Item> items;
-    int selected = 0;
+    int selected = 0, first = 0;  // FIRST is the top row shown
 };
 std::vector<Page> g_pages;
 std::vector<int> g_path;  // open pages, the shown one last; empty = closed
 std::function<void()> g_job;
-bool g_busy;
+int g_changes;  // of a page's items, so that the menu is drawn again
 
 Item action(std::string label, std::function<void()> f) {
     Item i;
     i.label = std::move(label), i.action = std::move(f);
     return i;
 }
+struct Switch {  // a toggle, to be kept between games
+    std::string label;
+    bool* on;
+    bool normal;
+    std::function<void(bool)> changed;
+};
+std::vector<Switch> g_switches;
 Item toggle(std::string label, bool* b, std::function<void(bool)> f = {}) {
+    g_switches.push_back({label, b, *b, f});
     Item i;
     i.label = std::move(label), i.toggle = b, i.changed = std::move(f);
     return i;
@@ -929,6 +1574,143 @@ int addPage(std::string title, std::vector<Item> items) {
     g_pages.push_back({std::move(title), std::move(items)});
     return static_cast<int>(g_pages.size()) - 1;
 }
+
+bool menuOpen() { return !g_path.empty(); }
+
+// ---- Favorites ------------------------------------------------------------
+struct Car {
+    std::string name;
+    uint64_t model;
+    std::vector<uint32_t> parts;  // paint, rims, body parts: all of them are parts
+};
+constexpr size_t kMaxFavorites = 30;
+
+// One kind of favorite: the list, how one is written on a line of the settings file, and its two menu pages
+template <class T> struct Favorites {
+    const char *section, *fallback;  // FALLBACK names the ones without a name of their own
+    std::string (*write)(const T&);
+    bool (*read)(const std::vector<std::string>&, T*);
+    void (*use)(const T&);
+    Item save;
+    std::vector<T> all;
+    int page = -1, removePage = -1;
+
+    void rebuild() {
+        std::vector<Item> uses{save}, removes;
+        if (!all.empty()) uses.push_back(link("Delete one", removePage));
+        for (size_t i = 0; i < all.size(); i++) {
+            uses.push_back(action(all[i].name, [this, i] { if (i < all.size()) use(T(all[i])); }));
+            removes.push_back(with("Enter: delete it", action(all[i].name, [this, i] { if (i < all.size()) remove(i); })));
+        }
+        if (removes.empty()) removes.push_back(action("Nothing saved", [] {}));
+        for (const auto& [id, items] : {std::pair<int, std::vector<Item>>{page, uses}, {removePage, removes}}) {
+            Page& p = g_pages[static_cast<size_t>(id)];
+            p.items = items;
+            p.selected = std::min(p.selected, static_cast<int>(items.size()) - 1);
+            p.first = std::clamp(p.first, 0, std::max(0, static_cast<int>(items.size()) - 8));
+        }
+        g_changes++;
+    }
+    void store() {  // the lines left over go last, so nothing is lost if the game closes in between
+        for (size_t i = 0; i < all.size(); i++) keep(section, std::to_string(i + 1), all[i].name + "|" + write(all[i]));
+        for (size_t i = all.size(); i < kMaxFavorites; i++) keep(section, std::to_string(i + 1), "");
+    }
+    void add(T x) {
+        if (all.size() >= kMaxFavorites) return notifyf("The list is full: delete one first");
+        const auto taken = [&](const std::string& n) { return std::any_of(all.begin(), all.end(), [&](const T& o) { return o.name == n; }); };
+        const std::string base = x.name.empty() ? fallback : x.name;
+        int n = x.name.empty() ? 1 : 2;
+        if (x.name.empty() || taken(base)) do x.name = base + " " + std::to_string(n++); while (taken(x.name));
+        all.push_back(x);
+        store(), rebuild();
+        const std::vector<std::string> back = split(kept(section, std::to_string(all.size())), '|');
+        notifyf(back[0] == x.name ? "Saved: %s" : "%s is saved until you close the game: the file can't be written", x.name.c_str());
+    }
+    void remove(size_t i) {
+        const std::string name = all[i].name;
+        all.erase(all.begin() + static_cast<std::ptrdiff_t>(i));
+        store(), rebuild();
+        notifyf("Deleted: %s", name.c_str());
+    }
+    int build(const char* title) {
+        for (size_t i = 1; i <= kMaxFavorites; i++) {
+            std::vector<std::string> line = split(kept(section, std::to_string(i)), '|');
+            T x;
+            const auto odd = [](char c) { return c < ' ' || c > '~'; };
+            if (line.size() < 3 || line[0].empty() || line[0].size() > 48 || std::any_of(line[0].begin(), line[0].end(), odd)) continue;
+            x.name = line[0];
+            line.erase(line.begin());
+            if (read(line, &x)) all.push_back(x);
+        }
+        removePage = addPage("Delete one", {});
+        page = addPage(title, {});
+        rebuild();
+        return page;
+    }
+};
+
+void wearLook(const Look& l) {
+    if (!isMan(l.man)) return;
+    wear(l.pieces, l.name.c_str(), &l.keys);
+}
+
+std::string writeCar(const Car& c) {
+    std::string s = hex(&c.model, 8) + "|";
+    for (size_t i = 0; i < c.parts.size(); i++) s += (i ? "," : "") + hex(&c.parts[i], 4);
+    return s;
+}
+bool readCar(const std::vector<std::string>& f, Car* c) {
+    if (!unhex(f[0], &c->model, 8) || !modelOfKey(c->model)) return false;  // only what the spawn list has
+    for (const std::string& one : split(f[1], ','))
+        if (uint32_t part; c->parts.size() < 512 && unhex(one, &part, 4)) c->parts.push_back(part);
+    return true;
+}
+void bringCar(const Car& c) {
+    const Vehicle v = spawnCar(c.model, c.name);
+    if (!v.valid() || c.parts.empty()) return;
+    WAIT(100);
+    std::vector<uint32_t> has(512);
+    has.resize(static_cast<size_t>(std::clamp(getVehicleParts(v, has.data(), 512), 0, 512)));
+    int n = 0;
+    for (const uint32_t part : c.parts) {
+        if (std::find(has.begin(), has.end(), part) != has.end()) continue;
+        addVehiclePart(v, part);  // takes the place of the one in its slot
+        if (++n % 8) continue;
+        WAIT(0);  // a few a frame, so the game doesn't stutter
+        if (!ENTITY::DOES_ENTITY_EXIST(v)) return;
+    }
+}
+
+extern Favorites<Look> g_looks, g_hairs;
+extern Favorites<Car> g_cars;
+void saveLook() {
+    const Ped p = me();
+    Look l = lookOf(p, Place::Top, Place::Armor);  // the clothes, not the hair
+    if (l.pieces.empty()) return notifyf("Your look can't be read now");
+    if (!g_wearing.empty() && g_wearer == p) l.name = g_wearing;
+    g_looks.add(l);
+}
+void saveHair() {
+    const Look l = hairOf(me());
+    if (l.pieces.empty()) return notifyf("Your hair can't be read now");
+    g_hairs.add(l);
+}
+void saveCar(Vehicle v) {
+    Car c;
+    c.model = vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, v);  // GET_ENTITY_MODEL
+    const SpawnModel* m = modelOfKey(c.model);
+    if (!m) return notifyf("This vehicle can't be spawned again, so it isn't saved");
+    c.name = vehicleName(*m);
+    c.parts.resize(512);
+    c.parts.resize(static_cast<size_t>(std::clamp(getVehicleParts(v, c.parts.data(), 512), 0, 512)));
+    g_cars.add(c);
+}
+Favorites<Look> g_looks{"Favorite looks", "Look", writeLook, readLook, wearLook, with("The clothes you have on now", action("Save this look", saveLook)), {}};
+Favorites<Look> g_hairs{"Favorite hair", "Hair", writeLook, readLook, wearSavedHair, with("Hair, beard and their colors", action("Save this hair", saveHair)), {}};
+Favorites<Car> g_cars{"Favorite cars", "Car", writeCar, readCar, bringCar, with("With its paint and parts", action("Save this car", onVehicle(saveCar))), {}};
+int buildFavoriteLooks() { return g_looks.build("Favorite looks"); }
+int buildFavoriteHair() { return g_hairs.build("Favorite hair"); }
+int buildFavoriteCars() { return g_cars.build("Favorite cars"); }
 
 int buildPlayer() {
     static int stars = 0;
@@ -960,6 +1742,9 @@ int buildPlayer() {
         with("Top, legs and shoes from all outfits", action("Mix and match", mixAndMatch)),
         with("Anything from the game's clothes", action("Random from all clothes", randomFromAll)),
         with("Your clothes and hair as they were", action("My own look", ownClothes)),
+        with("Hat, glasses, mask, jewelry, jacket", action("Remove extras", removeExtras)),
+        with("Save what you wear, put it on later", link("Favorite looks", buildFavoriteLooks())),
+        with("For good, so back up your save first", action("Add to my wardrobe", addToWardrobe)),
     };
     for (const bool man : {true, false}) {
         const Closet c = closetOf(man);
@@ -985,6 +1770,8 @@ int buildPlayer() {
         with("Only for Jason", hairList("Beard", hair::kBeards, std::size(hair::kBeards), wearBeard, {action("Clean shaven", shave)})),
         with("Pick a beard first", hairList("Beard color", hair::kBeardColors, std::size(hair::kBeardColors), wearBeardColor)),
         with("Your clothes and hair as they were", action("My own look", ownClothes)),
+        with("Save your hair, pick it again later", link("Favorite hair", buildFavoriteHair())),
+        with("Your hair comes back after a load", toggle("Keep my hair", &S.keepHair, [](bool on) { on ? keepHair() : forgetHair(); })),
     });
     return addPage("Player", {
         with("Nothing can hurt you", toggle("God mode", &S.god, [](bool on) { setGod(me(), on); })),
@@ -1028,7 +1815,7 @@ int buildVehicles() {
     const auto wanted = [](const char* title, const Wanted* list, size_t count) {
         std::vector<Item> cars;
         for (size_t i = 0; i < count; i++)
-            if (const SpawnModel* m = modelNamed(list[i].model)) cars.push_back(action(list[i].name, [m, name = list[i].name] { spawnCar(*m, name); }));
+            if (const SpawnModel* m = modelNamed(list[i].model)) cars.push_back(action(list[i].name, [m, name = list[i].name] { spawnCar(m->key, name); }));
         return link(title, addPage(title, cars));
     };
     const int wantedPage = addPage("Wanted cars", {
@@ -1044,12 +1831,18 @@ int buildVehicles() {
             std::vector<Item> models;
             for (int i = 0; i < group.count; i++) {
                 const SpawnModel& m = group.models[i];
-                models.push_back(action(vehicleName(m), [&m] { spawnCar(m, vehicleName(m)); }));
+                models.push_back(action(vehicleName(m), [&m] { spawnCar(m.key, vehicleName(m)); }));
             }
             groups.push_back(link(title, addPage(title, models)));
         }
     }
     const int spawnPage = addPage("Spawn vehicle", groups);
+    const int drivePage = addPage("Auto-drive", {
+        with("W, A, S, D or Space: you drive again", action("Drive to waypoint", driveToWaypoint)),
+        with("Anywhere, until you take the wheel", action("Cruise around", cruise)),
+        with("Off: keeps to the traffic rules", toggle("Fast driving", &S.fastDrive, [](bool) { if (D.mode != Drive::Off) driveTask(); })),
+        with("The car rolls to a stop", action("Stop", stopDriving)),
+    });
     return addPage("Vehicle", {
         with("Every vehicle, by type", link("Spawn vehicle", spawnPage)),
         with("Randy's, Wyman's and Moses's lists", link("Wanted cars", wantedPage)),
@@ -1059,6 +1852,8 @@ int buildVehicles() {
         with("Back on its wheels", action("Flip upright", onVehicle(flip))),
         with("No dents, no flat tyres", toggle("Indestructible vehicle", &S.vehGod, [](bool on) { if (!on) undoVehicleGod(myVehicle()); })),
         with("Hold Num 9 to speed up, Num 3 stops", toggle("Boost keys (Num 9 / Num 3)", &S.boostKeys)),
+        with("The car drives itself", link("Auto-drive", drivePage)),
+        with("Save your car with its paint and parts", link("Favorite cars", buildFavoriteCars())),
     });
 }
 
@@ -1091,17 +1886,66 @@ int buildWorld() {
     });
 }
 
+int buildGuards() {
+    std::vector<Item> weapons;
+    for (const GuardGun& g : kGuardGuns)
+        weapons.push_back(action(g.name, [&g] { g_guardGun = &g; keep("Bodyguards", "weapon", g.name); notifyf("New bodyguards come with: %s", g.name); }));
+    for (const GuardGun& g : kGuardGuns)
+        if (kept("Bodyguards", "weapon") == g.name) g_guardGun = &g;
+    const int weaponPage = addPage("Their weapon", weapons);
+    return addPage("Bodyguards", {
+        with("Up to 6, they follow and fight for you", action("Call a bodyguard", callGuard)),
+        with("All of them, to where you are", action("Bring them to me", [] { gatherGuards(); })),
+        with("For the next ones you call", link("Their weapon", weaponPage)),
+        with("Nothing can hurt them", toggle("Bodyguards god mode", &S.guardGod, [](bool) { protectGuards(); })),
+        with("They all leave", action("Send them home", dismissGuards)),
+    });
+}
+
+int buildSettings() {
+    return addPage("Settings", {
+        with("Click, wheel, right click: back", toggle("Mouse control", &S.mouse)),
+        with("Switches stay as you leave them", toggle("Remember my settings", &S.remember)),
+    });
+}
+
 int g_root;
 void buildMenu() {
     const int player = buildPlayer(), weapons = buildWeapons(), vehicles = buildVehicles(), teleport = buildTeleport(),
-              world = buildWorld();
+              world = buildWorld(), guards = buildGuards(), settings = buildSettings();
     g_root = addPage("Neon Trainer", {
         with("Health, police, money and movement", link("Player", player)),
         with("Get weapons, never reload", link("Weapons", weapons)),
         with("Spawn, repair and boost", link("Vehicle", vehicles)),
         with("Waypoint and story places", link("Teleport", teleport)),
         with("Weather, time and speed", link("World", world)),
+        with("They follow you and fight for you", link("Bodyguards", guards)),
+        with("Mouse and saved settings", link("Settings", settings)),
     });
+}
+
+// ---- Switches kept between games ------------------------------------------
+void keepSwitches() {
+    keep("Settings", "Remember my settings", S.remember ? "1" : "0");
+    if (S.remember)
+        for (const Switch& s : g_switches) keep("Settings", s.label, *s.on ? "1" : "0");
+}
+
+void restoreSwitches() {
+    if (kept("Settings", "Remember my settings") == "0") return void(S.remember = false);
+    for (const Switch& s : g_switches)
+        if (const std::string v = kept("Settings", s.label); !v.empty()) *s.on = v == "1";
+}
+
+// Once there is a player: what has to happen when a switch goes on, and a word about what is on
+void applyRestored() {
+    std::string on;
+    for (const Switch& s : g_switches) {
+        if (*s.on == s.normal || !*s.on) continue;
+        if (s.changed) s.changed(true);
+        on += (on.empty() ? "" : ", ") + s.label;
+    }
+    if (!on.empty()) notifyf("Still on from last time: %s", on.c_str());
 }
 
 // ---- Input ----------------------------------------------------------------
@@ -1121,17 +1965,12 @@ Nav navOf(DWORD key) {
 }
 
 // The key that opens the menu: F4, or the one in NeonTrainer.ini beside the plugin, as some launchers use F4 themselves
-HMODULE g_module;
 DWORD g_openKey = VK_F4;
 std::string g_openName = "F4";
 
 void readOpenKey() {
-    wchar_t path[1024], text[32];
-    const DWORD n = GetModuleFileNameW(g_module, path, 1024);
-    wchar_t* dot = n && n < 1020 ? wcsrchr(path, L'.') : nullptr;
-    if (!dot) return;
-    wcscpy_s(dot, static_cast<size_t>(path + 1024 - dot), L".ini");
-    GetPrivateProfileStringW(L"NeonTrainer", L"key", L"F4", text, 32, path);
+    wchar_t text[32];
+    GetPrivateProfileStringW(L"NeonTrainer", L"key", L"F4", text, 32, besidePlugin(L".ini").c_str());
     const struct {
         const wchar_t* name;
         DWORD key;
@@ -1157,6 +1996,9 @@ void onKey(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL wasDown, BOOL isUp) {
 
 constexpr int kRows = 8;  // shown at once
 
+void scrollTo(Page& p, int first) { p.first = std::clamp(first, 0, std::max(0, static_cast<int>(p.items.size()) - kRows)); }
+void showSelected(Page& p) { scrollTo(p, p.selected - kRows / 2); }
+
 void navigate(Nav n) {
     if (g_path.empty()) return;
     Page& p = g_pages[g_path.back()];
@@ -1178,6 +2020,7 @@ void navigate(Nav n) {
         } else if (i.toggle) {
             *i.toggle = !*i.toggle;
             if (i.changed) i.changed(*i.toggle);
+            keepSwitches();
         } else if (g_busy || g_job) {
             notifyf("Still working on the last action");
         } else {
@@ -1187,6 +2030,7 @@ void navigate(Nav n) {
     }
     case NONE: break;
     }
+    if (n == UP || n == DOWN || n == PAGE_UP || n == PAGE_DOWN) showSelected(p);
 }
 
 void handleInput() {
@@ -1252,11 +2096,12 @@ void drawStars(float right, float mid, int stars, bool picked) {
              n < stars ? (picked ? kPink : kWhite) : (picked ? 0x1A132830 : kOff));
 }
 
+constexpr float left = 40, top = 48, width = 320, banner = 46, gap = 6, rowH = 34, foot = 32, pad = 18, round = 10, right = left + width - pad,
+                list = top + banner + gap;
+
 void paint(const Page& p) {
-    const int count = static_cast<int>(p.items.size()), rows = std::min(count, kRows);
-    const int first = std::clamp(p.selected - kRows / 2, 0, count - rows);
-    const float left = 40, top = 48, width = 320, banner = 46, gap = 6, rowH = 34, foot = 32, pad = 18, round = 10;
-    const float right = left + width - pad, list = top + banner + gap, listH = rowH * static_cast<float>(rows);
+    const int count = static_cast<int>(p.items.size()), rows = std::min(count, kRows), first = p.first;
+    const float listH = rowH * static_cast<float>(rows);
 
     rounded(left, top, width, banner + gap + listH + gap + foot, round, kPanel);
     drawGradient(X(left), Y(top), X(width), Y(banner), kPink, kViolet, 1, Y(round), 0.f);
@@ -1297,7 +2142,7 @@ void draw() {
     const Page& p = g_pages[g_path.back()];
     uint64_t now = 14695981039346656037ull;  // FNV-1a of all that the picture depends on
     const auto mix = [&now](int v) { now = (now ^ static_cast<uint32_t>(v)) * 1099511628211ull; };
-    mix(g_path.back()), mix(p.selected), mix(g_busy), mix(static_cast<int>(g_aspect * 10000));
+    mix(g_path.back()), mix(p.selected), mix(p.first), mix(g_changes), mix(g_busy), mix(static_cast<int>(g_aspect * 10000));
     for (const Item& i : p.items)
         if (i.toggle || i.stars) mix(i.toggle ? *i.toggle : *i.stars);
     if (layer <= 0 || now != shown) {
@@ -1310,14 +2155,89 @@ void draw() {
     layerDraw(layer, 0.f, 0.f);
 }
 
+// ---- Mouse ----------------------------------------------------------------
+bool g_pointer;
+float g_mouseX, g_mouseY;  // in the menu's pixels
+
+// Pointing picks a row, a click is Enter (on a star: that many stars), the right button goes back, the wheel scrolls.
+// The list stays where it is while the mouse picks, or it would run away under it.
+void handleMouse() {
+    static uint32_t held;
+    static int32_t wheel;
+    static bool following;
+    g_pointer = false;
+    if (g_path.empty() || !S.mouse) return void(following = false);
+    blockGameInput(VH_BLOCK_MOUSE_POINTER);
+    VhMouse m{};
+    m.size = sizeof(m);
+    if (!getMouseState(&m) || !m.inside) return void(following = false);
+    const float x = m.x * 1080.f * g_aspect, y = m.y * 1080.f;
+    const bool moved = following && (std::fabs(x - g_mouseX) > 0.5f || std::fabs(y - g_mouseY) > 0.5f);
+    if (!following) held = m.buttons, wheel = m.wheel;  // a button already down, or a turn before the menu was open, isn't for it
+    const uint32_t clicked = m.buttons & ~held;
+    following = g_pointer = true, held = m.buttons, g_mouseX = x, g_mouseY = y;
+    const int notches = (m.wheel - wheel) / 120;
+    wheel += notches * 120;
+
+    Page& p = g_pages[g_path.back()];
+    const int count = static_cast<int>(p.items.size());
+    if (notches) {
+        if (count > kRows) scrollTo(p, p.first - notches);
+        p.selected = count > kRows ? std::clamp(p.selected, p.first, p.first + kRows - 1) : std::clamp(p.selected - notches, 0, count - 1);
+    }
+    const int row = x >= left && x < left + width && y >= list ? static_cast<int>((y - list) / rowH) : kRows;
+    const int over = row < std::min(count, kRows) ? p.first + row : -1;
+    if (over >= 0 && (moved || clicked || (notches && count > kRows))) p.selected = over;
+    if (clicked & 2) return navigate(BACK);
+    if (!(clicked & 1) || over < 0) return;
+    if (int* stars = p.items[over].stars)
+        if (const float first = right - 8 - 19 * static_cast<float>(kMaxStars - 1) - 9.5f; x >= first) {
+            const int n = std::min(static_cast<int>((x - first) / 19) + 1, kMaxStars);
+            *stars = n == 1 && *stars == 1 ? 0 : n;  // the first star again: none
+        }
+    navigate(SELECT);
+}
+
+void drawPointer() {
+    if (!g_pointer || g_path.empty()) return;
+    constexpr float shape[][2] = {{0, 0}, {0, 20}, {4.6f, 15.8f}, {8, 23.4f}, {11.4f, 21.9f}, {8.1f, 14.5f}, {14.2f, 14.5f}};
+    for (const bool edge : {true, false}) {
+        float xy[14];
+        for (int i = 0; i < 7; i++) {  // the edge: the same shape, a little larger around its middle
+            const float grow = edge ? 1.22f : 1.f, mx = 4.5f, my = 12.5f;
+            xy[i * 2] = X(g_mouseX + mx + (shape[i][0] - mx) * grow);
+            xy[i * 2 + 1] = Y(g_mouseY + my + (shape[i][1] - my) * grow);
+        }
+        drawPoly(xy, 7, edge ? kInk : kWhite);
+    }
+}
+
 // ---- Every frame ----------------------------------------------------------
+// A load, or another character: the game shows its own hair, so the kept one goes on once it has settled
+void watchHair(Ped p) {
+    static Ped seen;
+    static ULONGLONG lastTick, since;
+    const ULONGLONG now = GetTickCount64();
+    if (p != seen || now - lastTick > 3000) seen = p, since = now;  // a long gap: scripts stand still in a load
+    lastTick = now;
+    if (g_hairMark && now - g_hairMark > 10000) g_hairMark = 0, keep("Kept hair", "going on", "");
+    if (!since || now - since < 6000 || g_busy || g_job || !S.keepHair) return;
+    since = 0;
+    if (Look l; keptHair(&l)) {
+        if (hairOf(p).pieces.empty()) since = now;  // nothing can be read yet
+        else if (writeLook(hairOf(p)) != writeLook(l)) g_job = hairBack;
+    }
+}
+
 void applyToggles() {
     static Ped lastPed;
     static Vehicle lastVehicle;
     static bool wasJumping;
     static ULONGLONG lastSlow;
+    static bool restored;
     const Ped p = me();
     if (!p.valid()) return;
+    if (!restored) restored = true, applyRestored();
     if (p != lastPed) undoPedToggles(lastPed), lastPed = p;  // the player switched characters
 
     if (S.fastRun) PED::SET_PED_MOVE_RATE_OVERRIDE(p, 2.0f);
@@ -1346,10 +2266,14 @@ void applyToggles() {
         if (keyIsDown(VK_NUMPAD3)) VEHICLE::SET_VEHICLE_FORWARD_SPEED(v, 0.f, FALSE);
     }
 
+    tickDrive();
+
     // The game's scripts set these back now and then
     if (GetTickCount64() - lastSlow < 500) return;
     lastSlow = GetTickCount64();
     dropLostTrackers();
+    tickGuards();
+    watchHair(p);
     if (S.noHeat || S.neverWanted) clearHeat();
     if (S.god) setGod(p, true);
     if (S.neverWanted) PLAYER::SET_MAX_WANTED_LEVEL(0);
@@ -1368,12 +2292,16 @@ void applyToggles() {
 void scriptMain() {
     readOpenKey();
     buildMenu();
+    restoreSwitches();
+    checkHairMark();
     keyboardHandlerRegister(onKey);
     notifyf("Neon Trainer loaded: %s", g_openName.c_str());
     for (;;) {
         handleInput();
+        handleMouse();
         applyToggles();
         draw();
+        drawPointer();
         WAIT(0);
     }
 }
@@ -1391,6 +2319,13 @@ void actionMain() {
     }
 }
 
+// A reload of the plugins: nobody is left behind, and the car is the player's again
+void onUnload() {
+    if (D.mode != Drive::Off) TASK::CLEAR_PED_TASKS(me(), FALSE, FALSE);
+    for (Guard& g : g_guards) removeGuard(g);
+    g_guards.clear();
+}
+
 }  // namespace
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
@@ -1398,6 +2333,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         g_module = module;
         scriptRegister(module, scriptMain);
         scriptRegisterAdditionalThread(module, actionMain);
+        unloadHandlerRegister(module, onUnload);
     } else if (reason == DLL_PROCESS_DETACH) {
         keyboardHandlerUnregister(onKey);
         scriptUnregister(module);

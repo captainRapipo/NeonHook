@@ -16,7 +16,8 @@ ANOTHER KEY
 Open mods\NeonTrainer.ini in Notepad and change key=F4, for example to key=Home.
 
 REMOVE
-Delete ViceHook.dll, NeonTrainer.asi and NeonTrainer.ini from "mods", and put your copy back.
+Delete ViceHook.dll, NeonTrainer.asi, NeonTrainer.ini and
+NeonTrainer.settings.ini from "mods", and put your copy back.
 
 MONEY
 Each press adds $50,000: the wallet first, then the bank. What is over the

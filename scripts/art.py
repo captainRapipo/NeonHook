@@ -59,9 +59,9 @@ page('install.html',b+'</g></svg>')
 # six panels: a title and three short lines each
 P='stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"'
 star='M0 -24L7 -8 24 -7 11 4 15 21 0 12 -15 21 -11 4 -24 -7 -7 -8Z'
-cards=[('Player',('God mode and fill up','0 to 6 stars, or no police','$50,000 on every press'),'#e8307f','#8a2be2',''.join(f'<path transform="translate({j*46-8} 0)" d="{star}" fill="#ffd37a"/>' for j in range(6))),
-('Style',('125 outfits, or random by style','232 hairstyles, 76 colors','43 beards'),'#0e8577','#1b4b8f',f'<path transform="translate(8 0)" d="M-14 -28L-40 -14 -30 6 -20 1V30H20V1L30 6 40 -14 14 -28Q0 -14 -14 -28Z" {P}/>'),
-('Vehicles',("Randy's, Wyman's, Moses's cars",'Spawn any vehicle by type','Track, repair and boost'),'#e2562a','#c41e66',f'<path d="M-12 20H-24V4L-8 0 8 -20H48L66 0 88 5V20H76M50 20H14" {P}/><circle cx="1" cy="20" r="12" {P}/><circle cx="63" cy="20" r="12" {P}/>'),
+cards=[('Player',('God mode, $50,000 a press','0 to 6 stars, or no police','Bodyguards at your side'),'#e8307f','#8a2be2',''.join(f'<path transform="translate({j*46-8} 0)" d="{star}" fill="#ffd37a"/>' for j in range(6))),
+('Style',('125 outfits, or random by style','232 hairstyles, 43 beards','Save your favorite looks'),'#0e8577','#1b4b8f',f'<path transform="translate(8 0)" d="M-14 -28L-40 -14 -30 6 -20 1V30H20V1L30 6 40 -14 14 -28Q0 -14 -14 -28Z" {P}/>'),
+('Vehicles',("Randy's, Wyman's, Moses's cars",'Spawn any vehicle by type','Auto-drive, track and repair'),'#e2562a','#c41e66',f'<path d="M-12 20H-24V4L-8 0 8 -20H48L66 0 88 5V20H76M50 20H14" {P}/><circle cx="1" cy="20" r="12" {P}/><circle cx="63" cy="20" r="12" {P}/>'),
 ('Weapons',('Everything at once','By type or one by one','No reload'),'#6d3bf0','#c02a8a',f'<circle r="25" {P}/><path d="M0 -36V-14M0 14V36M-36 0H-14M14 0H36" {P}/>'),
 ('Teleport',('To your waypoint','Back to your last spot','To story places'),'#2b6fd0','#5b2486',f'<path d="M0 32C-22 6 -24 0 -24 -8A24 24 0 0 1 24 -8C24 0 22 6 0 32Z" {P}/><circle cy="-8" r="8" {P}/>'),
 ('World',('Sun, rain or a hurricane','Time of day','Slow motion'),'#d9731a','#d0256c',f'<circle r="15" {P}/><path d="M0 -36V-27M0 27V36M-36 0H-27M27 0H36M-25 -25L-19 -19M19 19L25 25M-25 25L-19 19M19 -19L25 -25" {P}/>')]
@@ -75,8 +75,8 @@ page('features.html',f+'</svg>')
 # what is new: three menus from scripts/preview.py
 import base64
 n=start(900)+'<circle cx="1330" cy="90" r="230" fill="url(#sun)" opacity=".5"/><g fill="#0e0726" opacity=".3">'+palm(1500,910,560,-50,1.9)+palm(60,910,420,36,1.5)+'</g>'
-n+='<text x="70" y="108" font-family="Bahnschrift" font-weight="700" font-size="72" fill="url(#t)">New in Neon Trainer 0.1.9</text><text x="70" y="156" font-size="28">For GTA VI story mode on PC</text>'
-for i,(pic,h,l) in enumerate([('randy','Wanted cars','For Randy, Wyman and Moses'),('style','Random by style','125 outfits in 9 styles'),('hair','Hair and beard','232 hairstyles, 43 beards')]):
+n+='<text x="70" y="108" font-family="Bahnschrift" font-weight="700" font-size="72" fill="url(#t)">New in Neon Trainer 0.1.10</text><text x="70" y="156" font-size="28">For GTA VI story mode on PC</text>'
+for i,(pic,h,l) in enumerate([('guards','Bodyguards','Up to 6, they fight for you'),('drive','Auto-drive','To your waypoint, by itself'),('clothes','Your wardrobe','Keep the looks you like')]):
     x=70+i*500; data=base64.b64encode((Path(__file__).parent.parent/f'media/example-{pic}.jpg').read_bytes()).decode()
     n+=f'<clipPath id="n{i}"><rect width="460" height="650" rx="20"/></clipPath><g transform="translate({x} 200)" clip-path="url(#n{i})"><rect width="460" height="650" fill="#120a30" fill-opacity=".82"/><image width="460" height="494" href="data:image/jpeg;base64,{data}"/><text x="28" y="558" font-family="Bahnschrift" font-weight="700" font-size="42" fill="url(#t)">{h}</text><text x="28" y="604" font-size="24" fill="#e6d8ff">{l}</text></g>'
 page('whatsnew.html',n+'</g></svg>')

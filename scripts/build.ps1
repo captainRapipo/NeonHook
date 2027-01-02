@@ -38,6 +38,9 @@ cl /nologo /std:c++17 /O1 /GS- /W4 /WX /utf-8 /LD /DWIN32_LEAN_AND_MEAN "$root\s
 if ($LASTEXITCODE) { throw "Build failed ($LASTEXITCODE)" }
 }
 
+# Only the ViceHook.dll of its author's 0.34.0 release goes into the ZIPs
+if ((Get-FileHash "$sdk\bin\ViceHook.dll" -Algorithm SHA256).Hash -ne 'F5EB35AA9129BCFC2D0F89075ED2A00321270AEC248FCB8D2FEF77F749B9CBD8') { throw 'ViceHook.dll is not the expected file' }
+
 # NeonTrainer-VODKA.zip: the mods folder. NeonTrainer-GameFolder.zip: the same plus the loader DLL.
 New-Item -ItemType Directory -Force "$root\release" | Out-Null
 foreach ($kind in 'VODKA', 'GameFolder') {
