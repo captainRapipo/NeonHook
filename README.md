@@ -21,6 +21,10 @@
 2. Drag its `mods` folder into your VODKA folder, next to `vodka-continued.exe`.
 3. Play, load your save and press <kbd>F4</kbd>. Some keyboards need <kbd>Fn</kbd> + <kbd>F4</kbd>.
 
+### Another launcher?
+
+**[Open the 3-step guide](INSTALL.md)** for larp, VIctory, Suspect, Darner, EngineHook, Nerr, WingVIn, Coroq and more. It is the same ZIP.
+
 ### Native or Legacy?
 
 You install it once, the same way. To see or change your renderer, open **Settings → Graphics → Renderer** in the launcher.
@@ -56,31 +60,6 @@ Close the game, drag the new ZIP's `mods` folder to the same place and choose **
 </details>
 
 <details>
-<summary><b>Other launchers</b></summary>
-
-<br>
-
-Use the same ZIP. We read how each of these launchers loads mods, but **haven't tried them in the game yet**.
-
-| Launcher | What to do | <kbd>F4</kbd> |
-|---|---|---|
-| **Suspect**, Classic and Native | Put both files from `mods` in `%LOCALAPPDATA%\Suspect\mods` | Native uses it too. In **Mods → Keys and controls**, leave F1 to F4 to your mods |
-| **Darner** | Put both files in `%LOCALAPPDATA%\darner\mods` | Also shows its FPS line |
-| **VIctory Bogdy** | Put both files in the `mods` folder next to `victory-amd.exe`. Keep a copy of its own `ViceHook.dll`, then replace it: that one is too old for this trainer | Also used by Bogdy's FPS line and menu |
-| **larp**, **larp-more-better** | Put the `mods` folder in the launcher's main folder | Free |
-| **WingVIn** | Put only `NeonTrainer.asi` in the `mods` folder next to `WingVIn.exe`, and turn on VISE. It has its own ViceHook | Also opens the VISE menu |
-| Nerr | The same as larp, with **Load local DLL and ASI mods** turned on | |
-| Another one | See [ViceHook's launcher list](https://github.com/0x000NULL/vicehook/blob/main/docs/wiki/launchers.md) | |
-
-**F4 is taken?** Put `NeonTrainer.ini` beside `NeonTrainer.asi`, open it in Notepad and change `key=F4`, for example to `key=Home`. Insert won't work: ViceHook uses it itself.
-
-**No mods folder in your launcher?** `NeonTrainer-GameFolder.zip` goes into the game folder instead. It replaces one small game DLL, `amd_fidelityfx_loader_xbox.dll`, with ours, so keep a copy of the game's file. It only works in launchers that load the game's own DLLs.
-
-[PortWatch VI](https://portwatch-vi.xyz/) follows all the launchers and how far each one has come.
-
-</details>
-
-<details>
 <summary><b>Remove it</b></summary>
 
 <br>
@@ -98,27 +77,27 @@ Delete `ViceHook.dll`, `NeonTrainer.asi` and `NeonTrainer.ini` from `mods`. If y
 | Main menu | Player | Fill up 🆕 |
 |:---:|:---:|:---:|
 | <img src="media/example-menu.jpg" alt="Main menu: Player, Weapons, Vehicle, Teleport, World" width="270"> | <img src="media/example-player.jpg" alt="Player menu with god mode on and six stars picked" width="270"> | <img src="media/example-fill.jpg" alt="Fill up menu: everything, Zombix, adrenaline, ammo, armor, focus" width="270"> |
-| **Vehicle** 🆕 | **Weapons** | **Weather** |
-| <img src="media/example-vehicle.jpg" alt="Vehicle menu with Track this car selected" width="270"> | <img src="media/example-weapons.jpg" alt="Weapons menu with no reload on and the weapon types" width="270"> | <img src="media/example-weather.jpg" alt="Weather menu with thunderstorm selected" width="270"> |
-| **Clothes** 👕 | **Outfits** 👕 | **Spawn vehicle** 🔧 |
-| <img src="media/example-clothes.jpg" alt="Clothes menu with Random from all clothes selected" width="270"> | <img src="media/example-outfits.jpg" alt="A list of outfits for Lucia, each naming its maker" width="270"> | <img src="media/example-spawn.jpg" alt="Spawn vehicle menu with the car types first" width="270"> |
+| **Vehicle** | **Weapons** | **Hair and beard** 🆕 |
+| <img src="media/example-vehicle.jpg" alt="Vehicle menu with Track this car selected" width="270"> | <img src="media/example-weapons.jpg" alt="Weapons menu with no reload on and the weapon types" width="270"> | <img src="media/example-hair.jpg" alt="Hair and beard menu with Random hair selected" width="270"> |
+| **Clothes** 🆕 | **Outfits** 🆕 | **Spawn vehicle** |
+| <img src="media/example-clothes.jpg" alt="Clothes menu with Random GTA Fits selected" width="270"> | <img src="media/example-outfits.jpg" alt="A list of outfits for Lucia, each naming its maker" width="270"> | <img src="media/example-spawn.jpg" alt="Spawn vehicle menu with the car types first" width="270"> |
 
 <p align="center"><sub>Previews drawn in the trainer's own sizes and colours, not in-game captures.</sub></p>
 
 > [!NOTE]
-> 👕 **New in 0.1.7: Clothes.** A random outfit, a mix, or anything from more than 4,300 of the game's own clothes. Not tried in the game yet, so back up your save first.
+> 💇 **New in 0.1.8:** Random GTA Fits with 125 looks from 95 of the top fits on gtafits.com, a **Hair and beard** menu, and Remove $50,000. They pass the simulator checks but haven't been tried in the game yet, so back up your save first.
 >
-> 🆕 **New in 0.1.5:** Fill up, Unlimited focus, the car tracker, No police heat and choosing your own menu key. Most of it passes the simulator checks but isn't confirmed in the game yet, so back up your save first.
->
-> 🔧 **0.1.6** tidies up: readable vehicle names with the cars first, the same boost at any frame rate, and a smoother Give all weapons.
+> 👕 **0.1.7** added clothes, and they work in the game. **0.1.5** added Fill up, Unlimited focus, the car tracker, No police heat and your own menu key.
 
 | You want to | Press |
 |---|---|
 | Top up Zombix, adrenaline, ammo and armor at once 🆕 | **Player → Fill up → Fill everything** |
-| Change clothes at random 👕 | **Player → Clothes → Random outfit** |
+| Wear a random fit from gtafits.com 🆕 | **Player → Clothes → Random GTA Fits** |
+| Get a new hairstyle and color 🆕 | **Player → Hair and beard → Random hair** |
 | Keep time slowed down 🆕 | **Player → Unlimited focus** |
 | Start a six star chase | **Player → Wanted level**, <kbd>→</kbd> six times, <kbd>Enter</kbd> |
 | Add $50,000 | **Player → Add $50,000** |
+| Take $50,000 off 🆕 | **Player → Remove $50,000**. Wallet only, so up to what it holds |
 | Find your car on the map 🆕 | Sit in it, then **Vehicle → Track this car** |
 
 <details>
@@ -128,7 +107,7 @@ Delete `ViceHook.dll`, `NeonTrainer.asi` and `NeonTrainer.ini` from `mods`. If y
 
 | Menu | Inside |
 |---|---|
-| **Player** | God mode, heal, fill up (Zombix to 5, adrenaline to 3, ammo, armor if you wear body armor, focus), clothes (random outfit, mix and match, random from all clothes, 26 outfits to pick, your own back), never wanted, 0 to 6 stars, no police heat after the stars, super jump, fast run, unlimited stamina, unlimited focus, no ragdoll, invisible |
+| **Player** | God mode, heal, fill up (Zombix to 5, adrenaline to 3, ammo, armor if you wear body armor, focus), clothes (random GTA fits, mix and match, random from all clothes, 125 outfits to pick), hair and beard (232 hairstyles, 76 hair colors, 43 beards, 16 beard colors), your own look back, never wanted, 0 to 6 stars, no police heat after the stars, super jump, fast run, unlimited stamina, unlimited focus, no ragdoll, invisible |
 | **Money** | $50,000 on every press |
 | **Vehicles** | Spawn any vehicle by type, a tracker on the map for spawned cars or your own, repair and clean, flip, make it indestructible, boost keys |
 | **Weapons** | Everything at once, by type or one by one, and no reload |
@@ -156,6 +135,8 @@ Delete `ViceHook.dll`, `NeonTrainer.asi` and `NeonTrainer.ini` from `mods`. If y
 
 If your save has no bank account yet, the rest goes to the stash instead.
 
+**Remove $50,000** takes from the wallet only. The game has no safe way for a trainer to lower the bank, so spend or withdraw it in the game.
+
 ## ⚙️ How it works
 
 ```mermaid
@@ -179,6 +160,7 @@ Early version. This is what the game's log shows from vodka-continued 1.1.5 with
 | ✅ | One press added $50,000: $20,000 to the wallet and $30,000 to the bank |
 | 🟡 | All weapons: the game kept 30 of 96 |
 | ✅ | No police heat cleared the police search (0.1.5) |
+| ✅ | Clothes: random looks and all of Lucia's outfits from 0.1.7 went on, about a second each |
 | 🟡 | The money and weapon results are from 0.1.3 |
 | ⬜ | Everything else passes in ViceHook's simulator, but hasn't been confirmed in the game yet |
 
@@ -210,7 +192,7 @@ Tried it? Tell us what works and what doesn't. It takes a minute and needs a fre
 | | |
 |---|---|
 | [ViceHook](https://github.com/0x000NULL/vicehook) by Ethan Aldrich | Connects the trainer to the game. Included, MIT |
-| [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and contributors | The list of the game's clothes, the way to fill Zombix and adrenaline, and what we know about armor and six stars. MIT |
+| [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and contributors | The list of the game's clothes and hair, the way beards are put on, the way to fill Zombix and adrenaline, and what we know about armor and six stars. MIT |
 | [GTA 6 Fits](https://gtafits.com/) and the people who share outfits there | The outfits. The menu names who made each one |
 | [PortWatch VI](https://portwatch-vi.xyz/) | Follows all the launchers |
 | Everyone who tests it | Tell us what works and what doesn't in [Feedback](#-feedback) |

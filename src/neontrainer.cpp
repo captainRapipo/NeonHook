@@ -5,7 +5,9 @@
 // one at a time, so they share state without locks.
 #include "natives.h"  // includes main.h, types.h and nativecaller.h
 
+#include "barber.h"
 #include "clothes.h"
+#include "hair.h"
 #include "items.h"
 #include "landmarks.h"
 #include "outfits.h"
@@ -19,6 +21,7 @@
 #include <cstring>
 #include <functional>
 #include <limits>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -160,6 +163,21 @@ void addCash() {
     const int64_t stash = payIn(VH_MONEY_STASH, rest).landed;
     notifyf("Wallet +$%lld, stash +$%lld (no bank account yet)", dollars(wallet), dollars(stash));
     if (stash < rest) notifyf("$%lld did not fit", dollars(rest - stash));
+}
+
+// Only from the wallet: the game has no way to take money out of the bank but spending or moving it, and ViceHook has none.
+void removeCash() {
+    const int64_t has = moneyGet(VH_MONEY_WALLET);
+    if (has < 0) return notifyf("Money can't be read now, nothing was taken");
+    if (has == 0) return notifyf("Your wallet is empty. The bank can't be lowered from here");
+    const int64_t take = std::min(kCashStep, has);
+    bool taken = false;
+    for (int i = 0; i < 5 && !taken; i++) if (!(taken = moneyAdd(VH_MONEY_WALLET, -take) != FALSE)) WAIT(0);
+    if (!taken) return notifyf("The game refused, nothing was taken");
+    int64_t gone = 0;
+    for (int i = 0; i < 20 && gone < take; i++) WAIT(50), gone = has - moneyGet(VH_MONEY_WALLET);
+    notifyf("Wallet -$%lld", static_cast<long long>(std::clamp<int64_t>(gone, 0, take)));
+    if (take < kCashStep) notifyf("That was all of it. The bank stays as it is");
 }
 
 // Per-ped toggles are undone on P: when one is switched off, and on the old character after a character switch.
@@ -307,7 +325,10 @@ bool inPlace(uint32_t category, Place place) {
     static const std::vector<const char*> names[] = {
         {"tshirts", "tanktops", "shirts", "sweatshirts", "hoodies"}, {"pants", "shorts", "skirts", "cycling"},
         {"jackets", "coats", "vests", "gilets"}, {"shoes", "boots"}, {"socks"}, {"hats", "haircaps", "helmets"},
-        {"shades", "goggles"}, {"necklaces", "neckwear"}, {"watches", "bracelets"}, {"rings"}, {"dress", "costume"}};
+        {"shades", "goggles"}, {"necklaces", "neckwear"}, {"watches", "bracelets"}, {"rings"}, {"dress", "costume"},
+        {"masks", "bandanas"}, {"armortorso", "armorarm", "armorleg"}, {"hair"}, {"haircolor"},
+        {"beard", "mustache", "chin", "chops", "stubble"}, {}};
+    if (place == Place::BeardColor) return category == 0x104DDB0A;  // its name isn't known
     for (const char* name : names[static_cast<int>(place)])
         for (const char* form : {"", "alt", "proxy"})
             if (hashOf((std::string(form) + name).c_str()) == category) return true;
@@ -330,38 +351,54 @@ Dressed* dressedNow(Ped p, const std::vector<VhWornKey>& worn) {
         const bool mine = d.ped == p;
         // Gone, or the game has dressed this character again since: what was kept is out of date
         const bool stale = !ENTITY::DOES_ENTITY_EXIST(d.ped) ||
-                           (mine && std::none_of(worn.begin(), worn.end(), [&](const VhWornKey& w) { return pieceIn(d.put, w.item) != nullptr; }));
+                           (mine && !d.put.empty() && std::none_of(worn.begin(), worn.end(), [&](const VhWornKey& w) { return pieceIn(d.put, w.item) != nullptr; }));
         if (stale) outfitRelease(d.own), g_dressed.erase(g_dressed.begin() + static_cast<std::ptrdiff_t>(i));
         else if (mine) return &d;
     }
     return nullptr;
 }
 
+// Ready to change P: its own look is kept before the first change. Null, and the player told, when it can't be.
+Dressed* startChange(Ped p, const std::vector<VhWornKey>& before, uint8_t shape[4]) {
+    if (bodyOf(before, shape) < 0) return notifyf("Your look can't be changed now"), nullptr;
+    if (Dressed* d = dressedNow(p, before)) return d;
+    const uint32_t own = outfitSave(p);
+    if (!own) return notifyf("Your own look can't be kept, so nothing was changed"), nullptr;
+    g_dressed.push_back({p, own, {}, {}});
+    for (const VhWornKey& w : before) g_dressed.back().ownItems.push_back(w.item);
+    return &g_dressed.back();
+}
+
+bool equip(Ped p, Dressed& d, const outfits::Piece& piece, const uint8_t shape[4]) {
+    constexpr uint32_t kPack = 0x44E21C90;  // the game's default pack
+    uint8_t key[12];
+    memcpy(key, &piece.item, 4), memcpy(key + 4, &kPack, 4), memcpy(key + 8, shape, 4);
+    if (!pedWornEquip(p, key)) return false;
+    if (!pieceIn(d.put, piece.item)) d.put.push_back(piece);
+    return true;
+}
+
+// Forgets the pieces that are off again: taken off here, or by the game as another went on in their place
+void forgetGone(Dressed& d) {
+    const std::vector<VhWornKey> now = wornBy(d.ped);
+    const auto gone = [&](const outfits::Piece& x) { return std::none_of(now.begin(), now.end(), [&](const VhWornKey& w) { return w.item == x.item; }); };
+    d.put.erase(std::remove_if(d.put.begin(), d.put.end(), gone), d.put.end());
+}
+
 void wear(const std::vector<outfits::Piece>& pieces, const char* name) {
     const Ped p = me();
     const std::vector<VhWornKey> before = wornBy(p);
     uint8_t shape[4];
-    if (bodyOf(before, shape) < 0) return notifyf("Clothes can't be changed now");
-    Dressed* d = dressedNow(p, before);
-    if (!d) {
-        const uint32_t own = outfitSave(p);
-        if (!own) return notifyf("Your own clothes can't be kept, so nothing was changed");
-        g_dressed.push_back({p, own, {}, {}});
-        d = &g_dressed.back();
-        for (const VhWornKey& w : before) d->ownItems.push_back(w.item);
-    }
+    Dressed* d = startChange(p, before, shape);
+    if (!d) return;
 
     bool filled[static_cast<int>(Place::Count)] = {};
     std::vector<uint32_t> on;
     int failed = 0;
     for (const outfits::Piece& piece : pieces) {
         if (!on.empty() || failed < 2) {  // after two misses the game isn't loading clothes: don't wait for each one
-            constexpr uint32_t kPack = 0x44E21C90;   // the game's default pack
-            uint8_t key[12];
-            memcpy(key, &piece.item, 4), memcpy(key + 4, &kPack, 4), memcpy(key + 8, shape, 4);
-            if (pedWornEquip(p, key)) {
+            if (equip(p, *d, piece, shape)) {
                 on.push_back(piece.item), filled[static_cast<int>(piece.place)] = true;
-                if (!pieceIn(d->put, piece.item)) d->put.push_back(piece);
                 continue;
             }
         }
@@ -371,13 +408,16 @@ void wear(const std::vector<outfits::Piece>& pieces, const char* name) {
     if (on.empty()) return notifyf("The game didn't load these clothes");
 
     const auto isFilled = [&](Place place) { return filled[static_cast<int>(place)]; };
-    for (const VhWornKey& w : before) {
-        if (has(on, w.item)) continue;
+    std::vector<uint32_t> old;
+    for (const VhWornKey& w : before) old.push_back(w.item);
+    for (const VhWornKey& w : wornBy(p)) {  // read again: the game has taken some of the old pieces off itself
+        if (has(on, w.item) || !has(old, w.item)) continue;
         const outfits::Piece* ours = has(d->ownItems, w.item) ? nullptr : pieceIn(d->put, w.item);
         const bool twoPiece = isFilled(Place::Top) && isFilled(Place::Legs), dress = isFilled(Place::Dress);
         bool off = false;
         if (ours) {  // from the last outfit: also what this one has nothing for, but never the only top, trousers or shoes
             const Place at = ours->place;
+            if (at >= Place::Hair) continue;  // an outfit leaves the hair alone
             if (at == Place::Top || at == Place::Legs) off = isFilled(at) || dress;
             else if (at == Place::Dress) off = twoPiece || dress;
             else off = isFilled(at) || at != Place::Feet;
@@ -387,9 +427,9 @@ void wear(const std::vector<outfits::Piece>& pieces, const char* name) {
             for (int i = 0; i < static_cast<int>(Place::Count) && !off; i++) off = filled[i] && inPlace(w.category, static_cast<Place>(i));
             off = off || (isFilled(Place::Top) && inPlace(w.category, Place::Outer));  // an old jacket would hide the new top
         }
-        if (off && pedWornRemove(p, w.item))
-            d->put.erase(std::remove_if(d->put.begin(), d->put.end(), [&](const outfits::Piece& x) { return x.item == w.item; }), d->put.end());
+        if (off) pedWornRemove(p, w.item);
     }
+    forgetGone(*d);
     if (failed) notifyf("%s: %d of %d pieces on", name, static_cast<int>(on.size()), static_cast<int>(pieces.size()));
     else notifyf("Wearing: %s", name);
 }
@@ -397,13 +437,13 @@ void wear(const std::vector<outfits::Piece>& pieces, const char* name) {
 void ownClothes() {
     const Ped p = me();
     const Dressed* d = dressedNow(p, wornBy(p));
-    if (!d) return notifyf("You are in your own clothes");
+    if (!d) return notifyf("This is your own look");
     if (!outfitApply(p, d->own)) return notifyf("The game didn't take it, try again in a moment");
     for (const VhWornKey& w : wornBy(p))  // what the game left of the outfit
         if (pieceIn(d->put, w.item) && !has(d->ownItems, w.item)) pedWornRemove(p, w.item);
     outfitRelease(d->own);
     g_dressed.erase(g_dressed.begin() + (d - g_dressed.data()));
-    notifyf("Your own clothes are back");
+    notifyf("Your own look is back");
 }
 
 struct Closet {
@@ -416,7 +456,7 @@ Closet closetOf(bool man) {
 bool myCloset(Closet* out) {
     uint8_t shape[4];
     const int body = bodyOf(wornBy(me()), shape);
-    if (body < 0) return notifyf("Clothes can't be changed now"), false;
+    if (body < 0) return notifyf("Your look can't be changed now"), false;
     *out = closetOf(body == 1);
     return true;
 }
@@ -468,7 +508,7 @@ void mixAndMatch() {
 void randomFromAll() {
     uint8_t shape[4];
     const int body = bodyOf(wornBy(me()), shape);
-    if (body < 0) return notifyf("Clothes can't be changed now");
+    if (body < 0) return notifyf("Your look can't be changed now");
     const outfits::Rail* rails = body == 1 ? outfits::kJasonRails : outfits::kLuciaRails;
     const size_t count = body == 1 ? std::size(outfits::kJasonRails) : std::size(outfits::kLuciaRails);
     const bool dress = body == 0 && randomBelow(6) == 0;
@@ -486,6 +526,161 @@ void randomFromAll() {
         if (randomBelow(100) < percent) look.push_back({r.place, r.items[randomBelow(r.count)]});
     }
     wear(look, "a random look");
+}
+
+// ---- Hair and beard -------------------------------------------------------
+// A color only shows in a look that is built as a whole, so the look is kept and put on again; what that drops goes back on.
+void rebuildLook(Ped p) {
+    const std::vector<VhWornKey> before = wornBy(p);
+    const uint32_t look = outfitSave(p);
+    if (!look) return;
+    const bool built = outfitApply(p, look) != FALSE;
+    outfitRelease(look);
+    if (!built) return;
+    WAIT(300);
+    const std::vector<VhWornKey> after = wornBy(p);
+    for (const VhWornKey& w : before)
+        if (w.hasKey && std::none_of(after.begin(), after.end(), [&](const VhWornKey& x) { return x.item == w.item; })) pedWornEquip(p, w.key);
+}
+
+// Puts ITEMS on as the one thing in PLACE. The old one comes off after, so nobody is bald when a piece doesn't load.
+bool groom(Place place, const std::vector<uint32_t>& items) {
+    const Ped p = me();
+    const std::vector<VhWornKey> before = wornBy(p);
+    uint8_t shape[4];
+    Dressed* d = startChange(p, before, shape);
+    if (!d) return false;
+    std::vector<uint32_t> old, added;
+    for (const VhWornKey& w : before) old.push_back(w.item);
+    for (const uint32_t item : items) {
+        if (equip(p, *d, {place, item}, shape)) {
+            if (!has(old, item)) added.push_back(item);
+            continue;
+        }
+        for (const uint32_t x : added) pedWornRemove(p, x);  // half a beard is another beard
+        forgetGone(*d);
+        return notifyf("The game didn't load it, try again"), false;
+    }
+    for (const VhWornKey& w : wornBy(p))
+        if (!has(items, w.item) && has(old, w.item) && inPlace(w.category, place)) pedWornRemove(p, w.item);
+    forgetGone(*d);
+    return true;
+}
+
+bool isMan(bool man) {
+    uint8_t shape[4];
+    const int body = bodyOf(wornBy(me()), shape);
+    if (body < 0) return notifyf("Your look can't be changed now"), false;
+    if ((body == 1) != man) return notifyf(man ? "This one only fits Jason" : "This one only fits Lucia"), false;
+    return true;
+}
+bool wearsIn(Place place) {
+    const std::vector<VhWornKey> worn = wornBy(me());
+    return std::any_of(worn.begin(), worn.end(), [&](const VhWornKey& w) { return inPlace(w.category, place); });
+}
+
+void wearHair(const hair::Style& h, bool man) {
+    if (!isMan(man) || !groom(Place::Hair, {h.item})) return;
+    if (wearsIn(Place::HairColor)) rebuildLook(me());
+    notifyf("Hair: %s", h.name);
+}
+
+// Colors are made for the hairstyles in the lists; the one the story gave may keep its own
+void wearHairColor(const hair::Style& c) {
+    const std::vector<VhWornKey> worn = wornBy(me());
+    const auto listed = [](uint32_t item) {
+        const auto is = [&](const hair::Style& h) { return h.item == item; };
+        return std::any_of(std::begin(hair::kJasonHair), std::end(hair::kJasonHair), is) ||
+               std::any_of(std::begin(hair::kLuciaHair), std::end(hair::kLuciaHair), is);
+    };
+    const bool shows = std::any_of(worn.begin(), worn.end(), [&](const VhWornKey& w) { return listed(w.item); });
+    if (!groom(Place::HairColor, {c.item})) return;
+    rebuildLook(me());
+    notifyf(shows ? "Hair color: %s" : "%s is on. If it doesn't show, pick a hairstyle first", c.name);
+}
+
+void randomHair() {
+    uint8_t shape[4];
+    const int body = bodyOf(wornBy(me()), shape);
+    if (body < 0) return notifyf("Your look can't be changed now");
+    const hair::Style& h = body == 1 ? hair::kJasonHair[randomBelow(static_cast<int>(std::size(hair::kJasonHair)))]
+                                     : hair::kLuciaHair[randomBelow(static_cast<int>(std::size(hair::kLuciaHair)))];
+    const hair::Style& c = hair::kHairColors[randomBelow(static_cast<int>(std::size(hair::kHairColors)))];
+    if (!groom(Place::Hair, {h.item})) return;
+    const bool colored = groom(Place::HairColor, {c.item});
+    rebuildLook(me());
+    notifyf(colored ? "Hair: %s, %s" : "Hair: %s", h.name, c.name);
+}
+
+std::vector<uint32_t> beardOn(Ped p) {
+    std::vector<uint32_t> v;
+    for (const VhWornKey& w : wornBy(p))
+        if (inPlace(w.category, Place::Beard)) v.push_back(w.item);
+    std::sort(v.begin(), v.end());
+    return v;
+}
+
+// The pieces the game makes ITEM of, read off a hidden person of the player's model (see barber.h). Empty when it can't.
+std::vector<uint32_t> beardPieces(uint32_t item) {
+    static std::map<std::pair<uint64_t, uint32_t>, std::vector<uint32_t>> known;
+    const Ped p = me();
+    const uint64_t model = vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, p);  // GET_ENTITY_MODEL
+    if (const auto k = known.find({model, item}); k != known.end()) return k->second;
+    Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    at.z -= 25;
+    Ped h;
+    if (!spawnPed(model, at, ENTITY::GET_ENTITY_HEADING(p), &h) || !ENTITY::DOES_ENTITY_EXIST(h)) return {};
+    ENTITY::SET_ENTITY_AS_MISSION_ENTITY(h, TRUE, TRUE);
+    ENTITY::SET_ENTITY_VISIBLE(h, FALSE);
+    ENTITY::SET_ENTITY_COLLISION(h, FALSE, FALSE, FALSE);
+    ENTITY::SET_ENTITY_INVINCIBLE(h, TRUE);
+    ENTITY::FREEZE_ENTITY_POSITION(h, TRUE);
+
+    std::vector<uint32_t> found;
+    const auto dressed = [&](const std::vector<uint32_t>& from) {  // done when it has changed and then stayed the same
+        if (!barber::dress(h, item)) return;
+        std::vector<uint32_t> last;
+        int still = 0;
+        for (int i = 0; i < 40 && ENTITY::DOES_ENTITY_EXIST(h); i++) {
+            WAIT(100);
+            ENTITY::SET_ENTITY_VISIBLE(h, FALSE);
+            const std::vector<uint32_t> now = beardOn(h);
+            still = !now.empty() && now != from && now == last ? still + 1 : 0;
+            last = now;
+            if (still >= 4) return void(found = now);
+        }
+    };
+    const std::vector<uint32_t> own = beardOn(h);
+    dressed(own);
+    if (found.empty() && !own.empty() && ENTITY::DOES_ENTITY_EXIST(h)) {  // or it is the beard this model already has
+        for (const uint32_t x : own) pedWornRemove(h, x);
+        if (beardOn(h).empty()) dressed({});
+    }
+    if (ENTITY::DOES_ENTITY_EXIST(h)) {
+        Ped ref = h;  // the native clears it
+        PED::DELETE_PED(reinterpret_cast<Any>(&ref));
+    }
+    if (!found.empty()) known[{model, item}] = found;
+    return found;
+}
+
+void wearBeard(const hair::Style& b) {
+    if (!isMan(true)) return;
+    if (!barber::supported()) return notifyf("Beards need game version 1.0.2.1");
+    notifyf("One moment, the barber is at work");
+    const std::vector<uint32_t> pieces = beardPieces(b.item);
+    if (pieces.empty()) return notifyf("The game didn't make this beard, try again");
+    if (!groom(Place::Beard, pieces)) return;
+    if (wearsIn(Place::BeardColor)) rebuildLook(me());
+    notifyf("Beard: %s", b.name);
+}
+void shave() {
+    if (isMan(true) && groom(Place::Beard, {})) notifyf("Clean shaven");
+}
+void wearBeardColor(const hair::Style& c) {
+    if (!isMan(true) || !groom(Place::BeardColor, {c.item})) return;
+    rebuildLook(me());
+    notifyf("Beard color: %s", c.name);
 }
 
 // ---- Vehicles -------------------------------------------------------------
@@ -723,10 +918,10 @@ int buildPlayer() {
         with("The bar that slows time down", action("Fill focus", fill(fillFocus))),
     });
     std::vector<Item> clothes{
-        with("A full outfit, another one each time", action("Random outfit", randomOutfit)),
+        with("From the top fits on gtafits.com", action("Random GTA Fits", randomOutfit)),
         with("Top, legs and shoes from all outfits", action("Mix and match", mixAndMatch)),
         with("Anything from the game's clothes", action("Random from all clothes", randomFromAll)),
-        with("What you wore before", action("My own clothes", ownClothes)),
+        with("Your clothes and hair as they were", action("My own look", ownClothes)),
     };
     for (const bool man : {true, false}) {
         const Closet c = closetOf(man);
@@ -739,15 +934,31 @@ int buildPlayer() {
         clothes.push_back(with("Pick one yourself", link(title, addPage(title, list))));
     }
     const int clothesPage = addPage("Clothes", clothes);
+
+    const auto styles = [](const char* title, const hair::Style* list, size_t count, std::function<void(const hair::Style&)> pick, std::vector<Item> first = {}) {
+        for (size_t i = 0; i < count; i++) first.push_back(action(list[i].name, [pick, &h = list[i]] { pick(h); }));
+        return link(title, addPage(title, first));
+    };
+    const int hairPage = addPage("Hair and beard", {
+        with("A new hairstyle and color", action("Random hair", randomHair)),
+        with("Pick one yourself", styles("Jason's hairstyles", hair::kJasonHair, std::size(hair::kJasonHair), [](const hair::Style& h) { wearHair(h, true); })),
+        with("Pick one yourself", styles("Lucia's hairstyles", hair::kLuciaHair, std::size(hair::kLuciaHair), [](const hair::Style& h) { wearHair(h, false); })),
+        with("Pick a hairstyle first", styles("Hair color", hair::kHairColors, std::size(hair::kHairColors), wearHairColor)),
+        with("Only for Jason", styles("Beard", hair::kBeards, std::size(hair::kBeards), wearBeard, {action("Clean shaven", shave)})),
+        with("Pick a beard first", styles("Beard color", hair::kBeardColors, std::size(hair::kBeardColors), wearBeardColor)),
+        with("Your clothes and hair as they were", action("My own look", ownClothes)),
+    });
     return addPage("Player", {
         with("Nothing can hurt you", toggle("God mode", &S.god, [](bool on) { setGod(me(), on); })),
         with("Full health and energy", action("Heal", heal)),
         with("Zombix, adrenaline, ammo, armor", link("Fill up", fillPage)),
         with("Random outfits, or pick one", link("Clothes", clothesPage)),
+        with("Hairstyles, beards and their colors", link("Hair and beard", hairPage)),
         with("The police ignore you", toggle("Never wanted", &S.neverWanted, setNeverWanted)),
         with("Pick 0 to 6 stars, then press Enter", wanted),
         with("No search area after the stars", toggle("No police heat", &S.noHeat, [](bool on) { if (on) clearHeat(); })),
         with("Wallet first, then the bank", action("Add $50,000", addCash)),
+        with("From the wallet only, not the bank", action("Remove $50,000", removeCash)),
         with("Jump much higher", toggle("Super jump", &S.superJump)),
         with("Run twice as fast", toggle("Fast run", &S.fastRun, [](bool on) { if (!on) PED::SET_PED_MOVE_RATE_OVERRIDE(me(), 1.0f); })),
         with("Sprint and swim without getting tired", toggle("Unlimited stamina", &S.stamina)),

@@ -25,5 +25,5 @@ bank's limit should wait as Pending in BuckMe.
 Early version, offline story mode only.
 Runs on ViceHook by Ethan Aldrich (MIT): github.com/0x000NULL/vicehook
 Filling Zombix and adrenaline uses a method from Kerosene, which also has the list of
-clothes (MIT): github.com/ACDevkit/Kerosene
+clothes and hair, and how beards go on (MIT): github.com/ACDevkit/Kerosene
 Outfits: shared on gtafits.com, each one names its maker in the menu.
