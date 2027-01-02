@@ -5,8 +5,10 @@
 // one at a time, so they share state without locks.
 #include "natives.h"  // includes main.h, types.h and nativecaller.h
 
+#include "clothes.h"
 #include "items.h"
 #include "landmarks.h"
+#include "outfits.h"
 #include "spawnlist.h"
 #include "weaponlist.h"
 
@@ -275,6 +277,217 @@ void fillEverything() {  // says only what could not be filled
     notifyf(all ? "Everything is full" : "The rest is full");
 }
 
+// ---- Clothes --------------------------------------------------------------
+// Pieces go on the character you see, not into the wardrobe, so nothing here is saved: the game's own clothes come back
+// with a load. Each new piece goes on before the old one in its place comes off, so nobody stands there undressed.
+using outfits::Place;
+
+struct Dressed {
+    Ped ped;
+    uint32_t own;                    // the look before the first change, kept by the game
+    std::vector<uint32_t> ownItems;  // its pieces
+    std::vector<outfits::Piece> put;  // the pieces put on here
+};
+std::vector<Dressed> g_dressed;
+
+bool has(const std::vector<uint32_t>& v, uint32_t x) { return std::find(v.begin(), v.end(), x) != v.end(); }
+const outfits::Piece* pieceIn(const std::vector<outfits::Piece>& v, uint32_t item) {
+    for (const outfits::Piece& x : v) if (x.item == item) return &x;
+    return nullptr;
+}
+
+std::vector<VhWornKey> wornBy(Ped p) {
+    std::vector<VhWornKey> v(96);
+    v.resize(static_cast<size_t>(std::clamp(pedWornKeys(p, v.data(), static_cast<int>(v.size())), 0, 96)));
+    return v;
+}
+
+// The game's clothing categories in PLACE, each with its alt and proxy form
+bool inPlace(uint32_t category, Place place) {
+    static const std::vector<const char*> names[] = {
+        {"tshirts", "tanktops", "shirts", "sweatshirts", "hoodies"}, {"pants", "shorts", "skirts", "cycling"},
+        {"jackets", "coats", "vests", "gilets"}, {"shoes", "boots"}, {"socks"}, {"hats", "haircaps", "helmets"},
+        {"shades", "goggles"}, {"necklaces", "neckwear"}, {"watches", "bracelets"}, {"rings"}, {"dress", "costume"}};
+    for (const char* name : names[static_cast<int>(place)])
+        for (const char* form : {"", "alt", "proxy"})
+            if (hashOf((std::string(form) + name).c_str()) == category) return true;
+    return false;
+}
+// 1 a man's body, 0 a woman's, -1 unknown. SHAPE gets the last four bytes of a clothing key for this body: the gender
+// with the key's version, two flags and the end mark.
+int bodyOf(const std::vector<VhWornKey>& worn, uint8_t shape[4]) {
+    for (const VhWornKey& w : worn)
+        if (w.hasKey && w.key[11] == 0xFF) {
+            memcpy(shape, w.key + 8, 4);
+            return w.key[8] >> 4 ? 1 : 0;
+        }
+    return -1;
+}
+
+Dressed* dressedNow(Ped p, const std::vector<VhWornKey>& worn) {
+    for (size_t i = g_dressed.size(); i-- > 0;) {
+        Dressed& d = g_dressed[i];
+        const bool mine = d.ped == p;
+        // Gone, or the game has dressed this character again since: what was kept is out of date
+        const bool stale = !ENTITY::DOES_ENTITY_EXIST(d.ped) ||
+                           (mine && std::none_of(worn.begin(), worn.end(), [&](const VhWornKey& w) { return pieceIn(d.put, w.item) != nullptr; }));
+        if (stale) outfitRelease(d.own), g_dressed.erase(g_dressed.begin() + static_cast<std::ptrdiff_t>(i));
+        else if (mine) return &d;
+    }
+    return nullptr;
+}
+
+void wear(const std::vector<outfits::Piece>& pieces, const char* name) {
+    const Ped p = me();
+    const std::vector<VhWornKey> before = wornBy(p);
+    uint8_t shape[4];
+    if (bodyOf(before, shape) < 0) return notifyf("Clothes can't be changed now");
+    Dressed* d = dressedNow(p, before);
+    if (!d) {
+        const uint32_t own = outfitSave(p);
+        if (!own) return notifyf("Your own clothes can't be kept, so nothing was changed");
+        g_dressed.push_back({p, own, {}, {}});
+        d = &g_dressed.back();
+        for (const VhWornKey& w : before) d->ownItems.push_back(w.item);
+    }
+
+    bool filled[static_cast<int>(Place::Count)] = {};
+    std::vector<uint32_t> on;
+    int failed = 0;
+    for (const outfits::Piece& piece : pieces) {
+        if (!on.empty() || failed < 2) {  // after two misses the game isn't loading clothes: don't wait for each one
+            constexpr uint32_t kPack = 0x44E21C90;   // the game's default pack
+            uint8_t key[12];
+            memcpy(key, &piece.item, 4), memcpy(key + 4, &kPack, 4), memcpy(key + 8, shape, 4);
+            if (pedWornEquip(p, key)) {
+                on.push_back(piece.item), filled[static_cast<int>(piece.place)] = true;
+                if (!pieceIn(d->put, piece.item)) d->put.push_back(piece);
+                continue;
+            }
+        }
+        failed++;
+        if (!ENTITY::DOES_ENTITY_EXIST(p)) return;
+    }
+    if (on.empty()) return notifyf("The game didn't load these clothes");
+
+    const auto isFilled = [&](Place place) { return filled[static_cast<int>(place)]; };
+    for (const VhWornKey& w : before) {
+        if (has(on, w.item)) continue;
+        const outfits::Piece* ours = has(d->ownItems, w.item) ? nullptr : pieceIn(d->put, w.item);
+        const bool twoPiece = isFilled(Place::Top) && isFilled(Place::Legs), dress = isFilled(Place::Dress);
+        bool off = false;
+        if (ours) {  // from the last outfit: also what this one has nothing for, but never the only top, trousers or shoes
+            const Place at = ours->place;
+            if (at == Place::Top || at == Place::Legs) off = isFilled(at) || dress;
+            else if (at == Place::Dress) off = twoPiece || dress;
+            else off = isFilled(at) || at != Place::Feet;
+        } else {
+            off = twoPiece && inPlace(w.category, Place::Dress);
+            for (const Place under : {Place::Top, Place::Legs, Place::Outer}) off = off || (dress && inPlace(w.category, under));
+            for (int i = 0; i < static_cast<int>(Place::Count) && !off; i++) off = filled[i] && inPlace(w.category, static_cast<Place>(i));
+            off = off || (isFilled(Place::Top) && inPlace(w.category, Place::Outer));  // an old jacket would hide the new top
+        }
+        if (off && pedWornRemove(p, w.item))
+            d->put.erase(std::remove_if(d->put.begin(), d->put.end(), [&](const outfits::Piece& x) { return x.item == w.item; }), d->put.end());
+    }
+    if (failed) notifyf("%s: %d of %d pieces on", name, static_cast<int>(on.size()), static_cast<int>(pieces.size()));
+    else notifyf("Wearing: %s", name);
+}
+
+void ownClothes() {
+    const Ped p = me();
+    const Dressed* d = dressedNow(p, wornBy(p));
+    if (!d) return notifyf("You are in your own clothes");
+    if (!outfitApply(p, d->own)) return notifyf("The game didn't take it, try again in a moment");
+    for (const VhWornKey& w : wornBy(p))  // what the game left of the outfit
+        if (pieceIn(d->put, w.item) && !has(d->ownItems, w.item)) pedWornRemove(p, w.item);
+    outfitRelease(d->own);
+    g_dressed.erase(g_dressed.begin() + (d - g_dressed.data()));
+    notifyf("Your own clothes are back");
+}
+
+struct Closet {
+    const outfits::Outfit* list;
+    int count;
+};
+Closet closetOf(bool man) {
+    return man ? Closet{outfits::kJason, static_cast<int>(std::size(outfits::kJason))} : Closet{outfits::kLucia, static_cast<int>(std::size(outfits::kLucia))};
+}
+bool myCloset(Closet* out) {
+    uint8_t shape[4];
+    const int body = bodyOf(wornBy(me()), shape);
+    if (body < 0) return notifyf("Clothes can't be changed now"), false;
+    *out = closetOf(body == 1);
+    return true;
+}
+
+int randomBelow(int n) {
+    static uint64_t seed = GetTickCount64() * 2654435761u | 1;
+    seed ^= seed << 13, seed ^= seed >> 7, seed ^= seed << 17;
+    return static_cast<int>(seed % static_cast<uint64_t>(n));
+}
+
+void wearOutfit(const outfits::Outfit& o, bool man) {
+    uint8_t shape[4];
+    const int body = bodyOf(wornBy(me()), shape);
+    if (body >= 0 && (body == 1) != man) return notifyf(man ? "This one only fits Jason" : "This one only fits Lucia");
+    wear({o.pieces, o.pieces + o.count}, o.name);
+}
+
+void randomOutfit() {
+    Closet c;
+    if (!myCloset(&c)) return;
+    static const outfits::Outfit* last;
+    const outfits::Outfit* o;
+    do o = &c.list[randomBelow(c.count)];
+    while (o == last);
+    last = o;
+    wear({o->pieces, o->pieces + o->count}, o->name);
+}
+
+// The top, the trousers, the shoes and the extras, each from any outfit that has them
+void mixAndMatch() {
+    Closet c;
+    if (!myCloset(&c)) return;
+    std::vector<outfits::Piece> mix;
+    for (const std::vector<Place>& part : std::vector<std::vector<Place>>{{Place::Top, Place::Outer}, {Place::Legs}, {Place::Feet, Place::Socks},
+                                                                          {Place::Hat}, {Place::Glasses}, {Place::Neck, Place::Wrist, Place::Ring}}) {
+        std::vector<const outfits::Outfit*> from;
+        for (int i = 0; i < c.count; i++)
+            if (std::any_of(c.list[i].pieces, c.list[i].pieces + c.list[i].count, [&](const outfits::Piece& x) { return x.place == part[0]; }))
+                from.push_back(&c.list[i]);
+        if (from.empty()) continue;
+        const outfits::Outfit& o = *from[static_cast<size_t>(randomBelow(static_cast<int>(from.size())))];
+        for (int i = 0; i < o.count; i++)
+            if (std::find(part.begin(), part.end(), o.pieces[i].place) != part.end()) mix.push_back(o.pieces[i]);
+    }
+    wear(mix, "a new mix");
+}
+
+// Anything from the game's whole catalogue. The basics always, the rest now and then, so it still looks like an outfit.
+void randomFromAll() {
+    uint8_t shape[4];
+    const int body = bodyOf(wornBy(me()), shape);
+    if (body < 0) return notifyf("Clothes can't be changed now");
+    const outfits::Rail* rails = body == 1 ? outfits::kJasonRails : outfits::kLuciaRails;
+    const size_t count = body == 1 ? std::size(outfits::kJasonRails) : std::size(outfits::kLuciaRails);
+    const bool dress = body == 0 && randomBelow(6) == 0;
+    std::vector<outfits::Piece> look;
+    for (size_t i = 0; i < count; i++) {
+        const outfits::Rail& r = rails[i];
+        int percent = 35;
+        switch (r.place) {
+        case Place::Top: case Place::Legs: percent = dress ? 0 : 100; break;
+        case Place::Outer: percent = dress ? 0 : 25; break;
+        case Place::Dress: percent = dress ? 100 : 0; break;
+        case Place::Feet: percent = 100; break;
+        default: break;
+        }
+        if (randomBelow(100) < percent) look.push_back({r.place, r.items[randomBelow(r.count)]});
+    }
+    wear(look, "a random look");
+}
+
 // ---- Vehicles -------------------------------------------------------------
 // Cars with an icon on the map that goes where they go
 struct Tracked {
@@ -509,10 +722,28 @@ int buildPlayer() {
         with("Wear body armor first", action("Fill armor", fill(fillArmor))),
         with("The bar that slows time down", action("Fill focus", fill(fillFocus))),
     });
+    std::vector<Item> clothes{
+        with("A full outfit, another one each time", action("Random outfit", randomOutfit)),
+        with("Top, legs and shoes from all outfits", action("Mix and match", mixAndMatch)),
+        with("Anything from the game's clothes", action("Random from all clothes", randomFromAll)),
+        with("What you wore before", action("My own clothes", ownClothes)),
+    };
+    for (const bool man : {true, false}) {
+        const Closet c = closetOf(man);
+        std::vector<Item> list;
+        for (int i = 0; i < c.count; i++) {
+            const outfits::Outfit& o = c.list[i];
+            list.push_back(with(o.by, action(o.name, [&o, man] { wearOutfit(o, man); })));
+        }
+        const char* title = man ? "Jason's outfits" : "Lucia's outfits";
+        clothes.push_back(with("Pick one yourself", link(title, addPage(title, list))));
+    }
+    const int clothesPage = addPage("Clothes", clothes);
     return addPage("Player", {
         with("Nothing can hurt you", toggle("God mode", &S.god, [](bool on) { setGod(me(), on); })),
         with("Full health and energy", action("Heal", heal)),
         with("Zombix, adrenaline, ammo, armor", link("Fill up", fillPage)),
+        with("Random outfits, or pick one", link("Clothes", clothesPage)),
         with("The police ignore you", toggle("Never wanted", &S.neverWanted, setNeverWanted)),
         with("Pick 0 to 6 stars, then press Enter", wanted),
         with("No search area after the stars", toggle("No police heat", &S.noHeat, [](bool on) { if (on) clearHeat(); })),

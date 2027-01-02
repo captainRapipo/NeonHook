@@ -100,12 +100,14 @@ Delete `ViceHook.dll`, `NeonTrainer.asi` and `NeonTrainer.ini` from `mods`. If y
 | <img src="media/example-menu.jpg" alt="Main menu: Player, Weapons, Vehicle, Teleport, World" width="270"> | <img src="media/example-player.jpg" alt="Player menu with god mode on and six stars picked" width="270"> | <img src="media/example-fill.jpg" alt="Fill up menu: everything, Zombix, adrenaline, ammo, armor, focus" width="270"> |
 | **Vehicle** 🆕 | **Weapons** | **Weather** |
 | <img src="media/example-vehicle.jpg" alt="Vehicle menu with Track this car selected" width="270"> | <img src="media/example-weapons.jpg" alt="Weapons menu with no reload on and the weapon types" width="270"> | <img src="media/example-weather.jpg" alt="Weather menu with thunderstorm selected" width="270"> |
-| **Spawn vehicle** 🔧 | **Pickups** 🔧 | **Unlimited focus** 🆕 |
-| <img src="media/example-spawn.jpg" alt="Spawn vehicle menu with the car types first" width="270"> | <img src="media/example-cars.jpg" alt="A list of pickups with readable names" width="270"> | <img src="media/example-focus.jpg" alt="Player menu with unlimited focus on" width="270"> |
+| **Clothes** 👕 | **Outfits** 👕 | **Spawn vehicle** 🔧 |
+| <img src="media/example-clothes.jpg" alt="Clothes menu with Random from all clothes selected" width="270"> | <img src="media/example-outfits.jpg" alt="A list of outfits for Lucia, each naming its maker" width="270"> | <img src="media/example-spawn.jpg" alt="Spawn vehicle menu with the car types first" width="270"> |
 
 <p align="center"><sub>Previews drawn in the trainer's own sizes and colours, not in-game captures.</sub></p>
 
 > [!NOTE]
+> 👕 **New in 0.1.7: Clothes.** A random outfit, a mix, or anything from more than 4,300 of the game's own clothes. Not tried in the game yet, so back up your save first.
+>
 > 🆕 **New in 0.1.5:** Fill up, Unlimited focus, the car tracker, No police heat and choosing your own menu key. Most of it passes the simulator checks but isn't confirmed in the game yet, so back up your save first.
 >
 > 🔧 **0.1.6** tidies up: readable vehicle names with the cars first, the same boost at any frame rate, and a smoother Give all weapons.
@@ -113,6 +115,7 @@ Delete `ViceHook.dll`, `NeonTrainer.asi` and `NeonTrainer.ini` from `mods`. If y
 | You want to | Press |
 |---|---|
 | Top up Zombix, adrenaline, ammo and armor at once 🆕 | **Player → Fill up → Fill everything** |
+| Change clothes at random 👕 | **Player → Clothes → Random outfit** |
 | Keep time slowed down 🆕 | **Player → Unlimited focus** |
 | Start a six star chase | **Player → Wanted level**, <kbd>→</kbd> six times, <kbd>Enter</kbd> |
 | Add $50,000 | **Player → Add $50,000** |
@@ -125,7 +128,7 @@ Delete `ViceHook.dll`, `NeonTrainer.asi` and `NeonTrainer.ini` from `mods`. If y
 
 | Menu | Inside |
 |---|---|
-| **Player** | God mode, heal, fill up (Zombix to 5, adrenaline to 3, ammo, armor if you wear body armor, focus), never wanted, 0 to 6 stars, no police heat after the stars, super jump, fast run, unlimited stamina, unlimited focus, no ragdoll, invisible |
+| **Player** | God mode, heal, fill up (Zombix to 5, adrenaline to 3, ammo, armor if you wear body armor, focus), clothes (random outfit, mix and match, random from all clothes, 26 outfits to pick, your own back), never wanted, 0 to 6 stars, no police heat after the stars, super jump, fast run, unlimited stamina, unlimited focus, no ragdoll, invisible |
 | **Money** | $50,000 on every press |
 | **Vehicles** | Spawn any vehicle by type, a tracker on the map for spawned cars or your own, repair and clean, flip, make it indestructible, boost keys |
 | **Weapons** | Everything at once, by type or one by one, and no reload |
@@ -207,7 +210,8 @@ Tried it? Tell us what works and what doesn't. It takes a minute and needs a fre
 | | |
 |---|---|
 | [ViceHook](https://github.com/0x000NULL/vicehook) by Ethan Aldrich | Connects the trainer to the game. Included, MIT |
-| [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and contributors | The way to fill Zombix and adrenaline, and what we know about armor and six stars. MIT |
+| [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and contributors | The list of the game's clothes, the way to fill Zombix and adrenaline, and what we know about armor and six stars. MIT |
+| [GTA 6 Fits](https://gtafits.com/) and the people who share outfits there | The outfits. The menu names who made each one |
 | [PortWatch VI](https://portwatch-vi.xyz/) | Follows all the launchers |
 | Everyone who tests it | Tell us what works and what doesn't in [Feedback](#-feedback) |
 

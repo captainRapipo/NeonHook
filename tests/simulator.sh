@@ -10,17 +10,17 @@ run() {
         --result GET_MAX_WANTED_LEVEL=6 "$@" >"$out/$name.log" 2>&1 </dev/null; then echo "ok   $name" >"$out/$name.res"
     else { echo "FAIL $name"; tail -15 "$out/$name.log" | cut -c1-200; } >"$out/$name.res"; fi
 }
-player="$F4 $OK"; fill="$player $DOWN $DOWN $OK"; stars="$player $DOWN $DOWN $DOWN $DOWN"; three="$RIGHT $RIGHT $RIGHT"; vehicle="$F4 $DOWN $DOWN $OK"; teleport="$F4 $DOWN $DOWN $DOWN $OK"; world="$F4 $UP $OK"
+player="$F4 $OK"; fill="$player $DOWN $DOWN $OK"; stars="$player $DOWN $DOWN $DOWN $DOWN $DOWN"; clothes="$player $DOWN $DOWN $DOWN $OK"; three="$RIGHT $RIGHT $RIGHT"; vehicle="$F4 $DOWN $DOWN $OK"; teleport="$F4 $DOWN $DOWN $DOWN $OK"; world="$F4 $UP $OK"
 
 run load --expect "toast: Neon Trainer loaded" &
 run open $F4 --expect "text: Neon Trainer" --expect "text: Health, police, money and movement" &
 run closed --expect-not "text: Neon Trainer" &
 run closes $F4 $BACK --ticks 1 --expect "text: Neon Trainer" &
-run scroll $player $UP --ticks 2 --expect "text: Invisible" --expect "text: 13 / 13" &
+run scroll $player $UP --ticks 2 --expect "text: Invisible" --expect "text: 14 / 14" &
 run god_on $player $OK --ticks 2 --expect "SET_ENTITY_INVINCIBLE(7, 0, 1" &
 run god_off $player $OK $OK --expect "SET_ENTITY_INVINCIBLE(7, 0, 0" &
 run heal $player $DOWN $OK --ticks 2 --expect "SET_ENTITY_HEALTH(7, 0, 200," --expect "toast: Healed" &
-run never_wanted $player $DOWN $DOWN $DOWN $OK --ticks 2 --expect "SET_MAX_WANTED_LEVEL(0)" &
+run never_wanted $player $DOWN $DOWN $DOWN $DOWN $OK --ticks 2 --expect "SET_MAX_WANTED_LEVEL(0)" &
 run stars_6 $stars $three $three $OK --result GET_PLAYER_WANTED_LEVEL=6 --ticks 200 --expect "_SET_MAX_WANTED_LEVEL_2(20000)" --expect "VI_RAISE_PLAYER_WANTED_LEVEL(7, 0, 6)" --expect "toast: Wanted level: 6" &
 run stars_3 $stars $three $OK --result GET_PLAYER_WANTED_LEVEL=3 --ticks 200 --expect "SET_MAX_WANTED_LEVEL(3)" --expect "SET_MAX_WANTED_LEVEL(6)" --expect "toast: Wanted level: 3" &
 run stars_down $stars $three $LEFT $OK --result GET_PLAYER_WANTED_LEVEL=2 --ticks 200 --expect "toast: Wanted level: 2" &
@@ -42,6 +42,10 @@ run focus_on $player $UP $UP $UP $OK --result IS_SPECIAL_ABILITY_ENABLED=1 --tic
 run focus_locked $player $UP $UP $UP $OK --ticks 60 --expect "IS_SPECIAL_ABILITY_ENABLED" --expect-not "VI_CHARGE_SPECIAL_ABILITY" &
 run fill_all $fill $OK --ticks 120 --expect "SET_ENTITY_HEALTH(7, 0, 200," --expect "Ammo: no gun" --expect "Armor: put on" --expect "Focus: not unlocked" --expect "toast: The rest is full" &
 wait
+run clothes_none $clothes $OK --ticks 5 --expect "Clothes can't be changed now" --expect-not "called pedWornRemove" &
+run clothes_all $clothes $DOWN $DOWN $OK --ticks 5 --expect "text: Anything from the game's clothes" --expect "Clothes can't be changed now" &
+run clothes_own $clothes $DOWN $DOWN $DOWN $OK --ticks 5 --expect "You are in your own clothes" --expect-not "called outfitApply" &
+run clothes_list $clothes $UP $OK --ticks 2 --expect "text: Lucia's outfits" --expect "text: Leopard Chic" --expect "text: 1 / 14" &
 run weapons $F4 $DOWN $OK $OK --ticks 40 --expect "called giveWeapon" --expect "weapons given" &
 run track $vehicle $DOWN $OK --result GET_VEHICLE_PED_IS_USING=9 --ticks 2 --expect "called mapMarkerAddForEntity" &
 run track_none $vehicle $DOWN $OK --ticks 2 --expect "Not in a vehicle" --expect-not "called mapMarkerAddForEntity" &
