@@ -474,15 +474,17 @@ void wearOutfit(const outfits::Outfit& o, bool man) {
     wear({o.pieces, o.pieces + o.count}, o.name);
 }
 
-void randomOutfit() {
+// Any outfit for this character, or one of a style; not the same one twice in a row
+void randomOutfit(int styles) {
     Closet c;
     if (!myCloset(&c)) return;
     static const outfits::Outfit* last;
-    const outfits::Outfit* o;
-    do o = &c.list[randomBelow(c.count)];
-    while (o == last);
-    last = o;
-    wear({o->pieces, o->pieces + o->count}, o->name);
+    std::vector<const outfits::Outfit*> from;
+    for (int i = 0; i < c.count; i++)
+        if ((c.list[i].styles & styles) && &c.list[i] != last) from.push_back(&c.list[i]);
+    if (from.empty()) return notifyf("No outfit in this style");
+    last = from[static_cast<size_t>(randomBelow(static_cast<int>(from.size())))];
+    wear({last->pieces, last->pieces + last->count}, last->name);
 }
 
 // The top, the trousers, the shoes and the extras, each from any outfit that has them
@@ -748,15 +750,39 @@ std::string groupName(const std::string& title) {
     return title;
 }
 
-void spawnCar(const SpawnModel& m) {
+// The cars people in the story ask for. MODEL is the name in the spawn list.
+struct Wanted {
+    const char *name, *model;
+};
+constexpr Wanted kRandy[] = {
+    {"Granforma Zorrusso", "zorrusso"}, {"Pegassi Vitello", "vitello"}, {"'96 Infernus", "infernus2"}, {"Pegassi Tempesta", "tempesta"},
+    {"Gauntlet Hellfire", "gauntlet4"}, {"Coquette D10", "coquette4"}, {"Piccia Furia", "furia"}, {"Ascot Paragon", "paragon"},
+    {"Bravado Banshee", "banshee"}, {"Grotti Itali RSX", "italirsx"}, {"Windsor Drop", "windsor2"}, {"Pegassi Toros", "toros"},
+    {"Ocelot Jugular", "jugular"}, {"Pfister Growler", "growler"}, {"Baller ST-D", "baller8"}, {"Benefactor Dubsta", "dubsta"},
+    {"Buckingham Jubilee", "jubilee"}, {"Grotti Carbonizzare", "carbonizzare"}, {"Pfister Neon", "neon"}, {"Ubermacht Cypher", "cypher"},
+    {"Mamba GT", "mambagt"}, {"Truffade Thrax", "thrax"}};
+constexpr Wanted kWyman[] = {
+    {"'67 Transgressor", "transgressor"}, {"'70 Riata", "riataclassic"}, {"'64 Mamba GT", "mambagt"}, {"Reynolds Kit Car", "wymankitcar"}, {"'72 Deviant", "deviant"}};
+constexpr Wanted kMoses[] = {
+    {"'82 Canis Crawler", "crawler"}, {"Yosemite 1500", "yosemite1500"}, {"'85 Karin Futo", "futo"}, {"'95 Annis Hellion", "hellion"},
+    {"BF '77 Bandito", "bandito"}, {"'74 Declasse Vamos", "vamos"}, {"Western Nightblade", "nightblade2"}};
+
+const SpawnModel* modelNamed(const char* name) {
+    for (int g = 0; g < kVehicles.count; g++)
+        for (int i = 0; i < kVehicles.groups[g].count; i++)
+            if (!strcmp(kVehicles.groups[g].models[i].name, name)) return &kVehicles.groups[g].models[i];
+    return nullptr;
+}
+
+void spawnCar(const SpawnModel& m, const std::string& name) {
     const Entity from = mover();
     const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(from, vec(0, 6.f, 0.5f));
     Vehicle v{};
     if (!spawnVehicle(m.key, at, ENTITY::GET_ENTITY_HEADING(from), &v))
-        return notifyf("The game refused %s (see ViceHook.log)", vehicleName(m).c_str());
+        return notifyf("The game refused %s (see ViceHook.log)", name.c_str());
     if (S.trackSpawned) track(v);
     if (S.enterSpawned) PED::SET_PED_INTO_VEHICLE(me(), v, -1);
-    notifyf("Spawned %s", vehicleName(m).c_str());
+    notifyf("Spawned %s", name.c_str());
 }
 
 // Runs F on the player's vehicle, or says there is none.
@@ -917,8 +943,20 @@ int buildPlayer() {
         with("Wear body armor first", action("Fill armor", fill(fillArmor))),
         with("The bar that slows time down", action("Fill focus", fill(fillFocus))),
     });
+    const struct {
+        const char *name, *help;
+        int style;
+    } styles[] = {
+        {"Casual", "For every day", outfits::Casual}, {"Sporty", "Jerseys, joggers and sneakers", outfits::Sporty},
+        {"Street", "Baggy, racing jackets, hoodies", outfits::Street}, {"Luxury", "Suits, silk and heels", outfits::Luxury},
+        {"Night out", "For the clubs of Vice City", outfits::NightOut}, {"Western", "Cowboy hats and boots", outfits::Western},
+        {"Tactical", "Body armor, cargos and masks", outfits::Tactical}, {"Rock and biker", "Leather, denim and boots", outfits::Rock},
+        {"Summer", "Hawaiian shirts and shorts", outfits::Summer}};
+    std::vector<Item> byStyle;
+    for (const auto& s : styles) byStyle.push_back(with(s.help, action(s.name, [style = s.style] { randomOutfit(style); })));
     std::vector<Item> clothes{
-        with("From the top fits on gtafits.com", action("Random GTA Fits", randomOutfit)),
+        with("From the top fits on gtafits.com", action("Random GTA Fits", [] { randomOutfit(~0); })),
+        with("Casual, sporty, street, luxury...", link("Random by style", addPage("Random by style", byStyle))),
         with("Top, legs and shoes from all outfits", action("Mix and match", mixAndMatch)),
         with("Anything from the game's clothes", action("Random from all clothes", randomFromAll)),
         with("Your clothes and hair as they were", action("My own look", ownClothes)),
@@ -935,17 +973,17 @@ int buildPlayer() {
     }
     const int clothesPage = addPage("Clothes", clothes);
 
-    const auto styles = [](const char* title, const hair::Style* list, size_t count, std::function<void(const hair::Style&)> pick, std::vector<Item> first = {}) {
+    const auto hairList = [](const char* title, const hair::Style* list, size_t count, std::function<void(const hair::Style&)> pick, std::vector<Item> first = {}) {
         for (size_t i = 0; i < count; i++) first.push_back(action(list[i].name, [pick, &h = list[i]] { pick(h); }));
         return link(title, addPage(title, first));
     };
     const int hairPage = addPage("Hair and beard", {
         with("A new hairstyle and color", action("Random hair", randomHair)),
-        with("Pick one yourself", styles("Jason's hairstyles", hair::kJasonHair, std::size(hair::kJasonHair), [](const hair::Style& h) { wearHair(h, true); })),
-        with("Pick one yourself", styles("Lucia's hairstyles", hair::kLuciaHair, std::size(hair::kLuciaHair), [](const hair::Style& h) { wearHair(h, false); })),
-        with("Pick a hairstyle first", styles("Hair color", hair::kHairColors, std::size(hair::kHairColors), wearHairColor)),
-        with("Only for Jason", styles("Beard", hair::kBeards, std::size(hair::kBeards), wearBeard, {action("Clean shaven", shave)})),
-        with("Pick a beard first", styles("Beard color", hair::kBeardColors, std::size(hair::kBeardColors), wearBeardColor)),
+        with("Pick one yourself", hairList("Jason's hairstyles", hair::kJasonHair, std::size(hair::kJasonHair), [](const hair::Style& h) { wearHair(h, true); })),
+        with("Pick one yourself", hairList("Lucia's hairstyles", hair::kLuciaHair, std::size(hair::kLuciaHair), [](const hair::Style& h) { wearHair(h, false); })),
+        with("Pick a hairstyle first", hairList("Hair color", hair::kHairColors, std::size(hair::kHairColors), wearHairColor)),
+        with("Only for Jason", hairList("Beard", hair::kBeards, std::size(hair::kBeards), wearBeard, {action("Clean shaven", shave)})),
+        with("Pick a beard first", hairList("Beard color", hair::kBeardColors, std::size(hair::kBeardColors), wearBeardColor)),
         with("Your clothes and hair as they were", action("My own look", ownClothes)),
     });
     return addPage("Player", {
@@ -987,6 +1025,17 @@ int buildWeapons() {
 int buildVehicles() {
     std::vector<Item> groups{with("Sit in it as soon as it appears", toggle("Enter spawned vehicle", &S.enterSpawned)),
                              with("A car icon on the map follows it", toggle("Tracker on spawned cars", &S.trackSpawned))};
+    const auto wanted = [](const char* title, const Wanted* list, size_t count) {
+        std::vector<Item> cars;
+        for (size_t i = 0; i < count; i++)
+            if (const SpawnModel* m = modelNamed(list[i].model)) cars.push_back(action(list[i].name, [m, name = list[i].name] { spawnCar(*m, name); }));
+        return link(title, addPage(title, cars));
+    };
+    const int wantedPage = addPage("Wanted cars", {
+        with("All 22 cars on his board", wanted("Randy's wish list", kRandy, std::size(kRandy))),
+        with("The 5 classics he rebuilds", wanted("Wyman's classics", kWyman, std::size(kWyman))),
+        with("All 7 on his list", wanted("Moses's list", kMoses, std::size(kMoses))),
+    });
     for (const bool wantCars : {true, false}) {  // the cars first, then the rest
         for (int g = 0; g < kVehicles.count; g++) {
             const SpawnGroup& group = kVehicles.groups[g];
@@ -995,7 +1044,7 @@ int buildVehicles() {
             std::vector<Item> models;
             for (int i = 0; i < group.count; i++) {
                 const SpawnModel& m = group.models[i];
-                models.push_back(action(vehicleName(m), [&m] { spawnCar(m); }));
+                models.push_back(action(vehicleName(m), [&m] { spawnCar(m, vehicleName(m)); }));
             }
             groups.push_back(link(title, addPage(title, models)));
         }
@@ -1003,6 +1052,7 @@ int buildVehicles() {
     const int spawnPage = addPage("Spawn vehicle", groups);
     return addPage("Vehicle", {
         with("Every vehicle, by type", link("Spawn vehicle", spawnPage)),
+        with("Randy's, Wyman's and Moses's lists", link("Wanted cars", wantedPage)),
         with("Your car on the map, on or off", action("Track this car", onVehicle(trackOrStop))),
         with("Take all car icons off the map", action("Remove all trackers", untrackAll)),
         with("Like new, inside and out", action("Repair and clean", onVehicle(repair))),

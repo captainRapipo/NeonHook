@@ -56,19 +56,20 @@ b+='<path transform="translate(654 414)" d="M0 4Q0 0 4 0H17L26 9V28Q26 32 22 32H
 b+='<rect x="1235" y="290" width="130" height="116" rx="20" fill="#cbb8ec"/><rect x="1235" y="282" width="130" height="110" rx="20" fill="#fff"/><text x="1300" y="354" text-anchor="middle" font-size="50" fill="#1a1040">F4</text>'
 page('install.html',b+'</g></svg>')
 
-# six panels
+# six panels: a title and three short lines each
 P='stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"'
 star='M0 -24L7 -8 24 -7 11 4 15 21 0 12 -15 21 -11 4 -24 -7 -7 -8Z'
-cards=[('Player','God mode, fill up, unlimited focus','#e8307f','#8a2be2',''.join(f'<path transform="translate({j*46-8} 0)" d="{star}" fill="#ffd37a"/>' for j in range(6))),
-('Money','$50,000 on every press','#0e8577','#1b4b8f',f'<g transform="translate(2 0)"><rect x="-26" y="-26" width="104" height="56" rx="8" {P}/><circle cx="26" cy="2" r="13" {P}/></g>'),
-('Vehicles','Spawn, track, repair, boost','#e2562a','#c41e66',f'<path d="M-12 20H-24V4L-8 0 8 -20H48L66 0 88 5V20H76M50 20H14" {P}/><circle cx="1" cy="20" r="12" {P}/><circle cx="63" cy="20" r="12" {P}/>'),
-('Weapons','By type or one by one, no reload','#6d3bf0','#c02a8a',f'<circle r="25" {P}/><path d="M0 -36V-14M0 14V36M-36 0H-14M14 0H36" {P}/>'),
-('Teleport','Waypoint, last spot, story places','#2b6fd0','#5b2486',f'<path d="M0 32C-22 6 -24 0 -24 -8A24 24 0 0 1 24 -8C24 0 22 6 0 32Z" {P}/><circle cy="-8" r="8" {P}/>'),
-('World','Weather, time, slow motion','#d9731a','#d0256c',f'<circle r="15" {P}/><path d="M0 -36V-27M0 27V36M-36 0H-27M27 0H36M-25 -25L-19 -19M19 19L25 25M-25 25L-19 19M19 -19L25 -25" {P}/>')]
-f='<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="560" viewBox="0 0 1600 560" font-family="Segoe UI Semibold" fill="#fff">'
+cards=[('Player',('God mode and fill up','0 to 6 stars, or no police','$50,000 on every press'),'#e8307f','#8a2be2',''.join(f'<path transform="translate({j*46-8} 0)" d="{star}" fill="#ffd37a"/>' for j in range(6))),
+('Style',('125 outfits, or random by style','232 hairstyles, 76 colors','43 beards'),'#0e8577','#1b4b8f',f'<path transform="translate(8 0)" d="M-14 -28L-40 -14 -30 6 -20 1V30H20V1L30 6 40 -14 14 -28Q0 -14 -14 -28Z" {P}/>'),
+('Vehicles',("Randy's, Wyman's, Moses's cars",'Spawn any vehicle by type','Track, repair and boost'),'#e2562a','#c41e66',f'<path d="M-12 20H-24V4L-8 0 8 -20H48L66 0 88 5V20H76M50 20H14" {P}/><circle cx="1" cy="20" r="12" {P}/><circle cx="63" cy="20" r="12" {P}/>'),
+('Weapons',('Everything at once','By type or one by one','No reload'),'#6d3bf0','#c02a8a',f'<circle r="25" {P}/><path d="M0 -36V-14M0 14V36M-36 0H-14M14 0H36" {P}/>'),
+('Teleport',('To your waypoint','Back to your last spot','To story places'),'#2b6fd0','#5b2486',f'<path d="M0 32C-22 6 -24 0 -24 -8A24 24 0 0 1 24 -8C24 0 22 6 0 32Z" {P}/><circle cy="-8" r="8" {P}/>'),
+('World',('Sun, rain or a hurricane','Time of day','Slow motion'),'#d9731a','#d0256c',f'<circle r="15" {P}/><path d="M0 -36V-27M0 27V36M-36 0H-27M27 0H36M-25 -25L-19 -19M19 19L25 25M-25 25L-19 19M19 -19L25 -25" {P}/>')]
+f='<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="740" viewBox="0 0 1600 740" font-family="Segoe UI Semibold" fill="#fff">'
 for i,(h,l,c1,c2,ic) in enumerate(cards):
-    x,y=(i%3)*540,(i//3)*290
-    f+=f'<linearGradient id="c{i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{c1}"/><stop offset="1" stop-color="{c2}"/></linearGradient><clipPath id="k{i}"><rect width="520" height="270" rx="22"/></clipPath><g transform="translate({x} {y})" clip-path="url(#k{i})"><rect width="520" height="270" fill="url(#c{i})"/><g fill="#0e0726" opacity=".28">{palm(455,290,200,-24,1.0)}</g><g transform="translate(66 72)">{ic}</g><text x="36" y="184" font-family="Bahnschrift" font-weight="700" font-size="48">{h}</text><text x="36" y="228" font-size="26">{l}</text></g>'
+    x,y=(i%3)*540,(i//3)*380
+    lines=''.join(f'<text x="36" y="{236+j*40}" font-size="27">{t}</text>' for j,t in enumerate(l))
+    f+=f'<linearGradient id="c{i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{c1}"/><stop offset="1" stop-color="{c2}"/></linearGradient><clipPath id="k{i}"><rect width="520" height="360" rx="22"/></clipPath><g transform="translate({x} {y})" clip-path="url(#k{i})"><rect width="520" height="360" fill="url(#c{i})"/><g fill="#0e0726" opacity=".24">{palm(462,380,300,-24,1.0)}</g><g transform="translate(66 72)">{ic}</g><text x="36" y="182" font-family="Bahnschrift" font-weight="700" font-size="52">{h}</text>{lines}</g>'
 page('features.html',f+'</svg>')
 
 # what is new: three menus from scripts/preview.py

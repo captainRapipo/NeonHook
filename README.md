@@ -10,32 +10,17 @@
 <p align="center"><img src="media/demo.webp" alt="Opening the menu, turning on god mode, setting six stars and adding cash"></p>
 <p align="center"><sub>Preview: the menu drawn over real game footage, in the trainer's own sizes and colours. Not an in-game capture. <a href="media/demo.mp4">Video</a> · <a href="media/menu.jpg">Image</a></sub></p>
 
-## 🌅 Install in VODKA
+## 🌅 Install
 
 <p align="center"><img src="media/install.png" alt="1. Open the ZIP. 2. Drag the mods folder into VODKA, next to vodka-continued.exe. 3. Play and press F4 once your save has loaded."></p>
 
-> [!IMPORTANT]
-> Close the game and back up your saves first. Money and weapons stay in the save.
-
-1. Open **`NeonTrainer-VODKA.zip`** from [Releases](https://github.com/captainRapipo/NeonHook/releases).
-2. Drag its `mods` folder into your VODKA folder, next to `vodka-continued.exe`.
+1. **Close the game and back up your saves.** Money and weapons stay in the save.
+2. Open **`NeonTrainer-VODKA.zip`** from [Releases](https://github.com/captainRapipo/NeonHook/releases) and drag its `mods` folder next to `vodka-continued.exe`.
 3. Play, load your save and press <kbd>F4</kbd>. Some keyboards need <kbd>Fn</kbd> + <kbd>F4</kbd>.
 
-### Another launcher?
+It is the same for VODKA **Native** and **Legacy**. Don't use the game folder: Native doesn't load mods from there.
 
-**[Open the 3-step guide](INSTALL.md)** for larp, VIctory, Suspect, Darner, EngineHook, Nerr, WingVIn, Coroq and more. It is the same ZIP.
-
-### Native or Legacy?
-
-You install it once, the same way. To see or change your renderer, open **Settings → Graphics → Renderer** in the launcher.
-
-| Renderer | Where `mods` goes | Tested |
-|---|---|---|
-| **Native**, the new default | Next to `vodka-continued.exe` | ✅ In the game, with vodka-continued 1.1.5 |
-| **Legacy**, called Normal before | Next to `vodka-continued.exe` | 🟡 Not in the game yet |
-
-> [!WARNING]
-> Don't put it in the **game** folder for VODKA. Native doesn't load mods from there, so <kbd>F4</kbd> does nothing.
+**Another launcher?** [Open the 3-step guide](INSTALL.md) for larp, VIctory, Suspect, Darner, EngineHook, Nerr, WingVIn, Coroq and more.
 
 <details>
 <summary><b>Update to a new version</b></summary>
@@ -68,53 +53,62 @@ Delete `ViceHook.dll`, `NeonTrainer.asi` and `NeonTrainer.ini` from `mods`. If y
 
 </details>
 
-## 🌴 What you get
+## 🌴 Features
 
-<p align="center"><img src="media/features.png" alt="Six menus: Player, Money, Vehicles, Weapons, Teleport and World"></p>
+<p align="center"><img src="media/features.png" alt="Player: god mode, fill up, 0 to 6 stars, $50,000 on every press. Style: 125 outfits, 232 hairstyles, 43 beards. Vehicles: the cars Randy, Wyman and Moses want, spawn, track, repair, boost. Weapons, Teleport and World."></p>
 
-### Examples
-
-| Main menu | Player | Fill up 🆕 |
+| Wanted cars 🆕 | Random by style 🆕 | Hair and beard |
 |:---:|:---:|:---:|
-| <img src="media/example-menu.jpg" alt="Main menu: Player, Weapons, Vehicle, Teleport, World" width="270"> | <img src="media/example-player.jpg" alt="Player menu with god mode on and six stars picked" width="270"> | <img src="media/example-fill.jpg" alt="Fill up menu: everything, Zombix, adrenaline, ammo, armor, focus" width="270"> |
-| **Vehicle** | **Weapons** | **Hair and beard** 🆕 |
-| <img src="media/example-vehicle.jpg" alt="Vehicle menu with Track this car selected" width="270"> | <img src="media/example-weapons.jpg" alt="Weapons menu with no reload on and the weapon types" width="270"> | <img src="media/example-hair.jpg" alt="Hair and beard menu with Random hair selected" width="270"> |
-| **Clothes** 🆕 | **Outfits** 🆕 | **Spawn vehicle** |
-| <img src="media/example-clothes.jpg" alt="Clothes menu with Random GTA Fits selected" width="270"> | <img src="media/example-outfits.jpg" alt="A list of outfits for Lucia, each naming its maker" width="270"> | <img src="media/example-spawn.jpg" alt="Spawn vehicle menu with the car types first" width="270"> |
+| <img src="media/example-randy.jpg" alt="Randy's wish list, with Gauntlet Hellfire selected" width="270"> | <img src="media/example-style.jpg" alt="Random by style menu with Luxury selected" width="270"> | <img src="media/example-hair.jpg" alt="Hair and beard menu with Random hair selected" width="270"> |
+| **Player** | **Fill up** | **Vehicle** |
+| <img src="media/example-player.jpg" alt="Player menu with god mode on and six stars picked" width="270"> | <img src="media/example-fill.jpg" alt="Fill up menu: everything, Zombix, adrenaline, ammo, armor, focus" width="270"> | <img src="media/example-vehicle.jpg" alt="Vehicle menu with Wanted cars selected" width="270"> |
 
 <p align="center"><sub>Previews drawn in the trainer's own sizes and colours, not in-game captures.</sub></p>
 
-> [!NOTE]
-> 💇 **New in 0.1.8:** Random GTA Fits with 125 looks from 95 of the top fits on gtafits.com, a **Hair and beard** menu, and Remove $50,000. They pass the simulator checks but haven't been tried in the game yet, so back up your save first.
->
-> 👕 **0.1.7** added clothes, and they work in the game. **0.1.5** added Fill up, Unlimited focus, the car tracker, No police heat and your own menu key.
+### 🧍 Player
 
-| You want to | Press |
-|---|---|
-| Top up Zombix, adrenaline, ammo and armor at once 🆕 | **Player → Fill up → Fill everything** |
-| Wear a random fit from gtafits.com 🆕 | **Player → Clothes → Random GTA Fits** |
-| Get a new hairstyle and color 🆕 | **Player → Hair and beard → Random hair** |
-| Keep time slowed down 🆕 | **Player → Unlimited focus** |
-| Start a six star chase | **Player → Wanted level**, <kbd>→</kbd> six times, <kbd>Enter</kbd> |
-| Add $50,000 | **Player → Add $50,000** |
-| Take $50,000 off 🆕 | **Player → Remove $50,000**. Wallet only, so up to what it holds |
-| Find your car on the map 🆕 | Sit in it, then **Vehicle → Track this car** |
+- **Stay alive:** god mode, heal, no ragdoll, invisible
+- **Fill up:** Zombix to 5, adrenaline to 3, ammo, armor and focus, all at once or one by one. Armor needs body armor on
+- **Police:** 0 to 6 stars, never wanted, no search area after the stars
+- **Money:** add or remove $50,000 per press
+- **Movement:** super jump, fast run, unlimited stamina, unlimited focus
+
+### 👕 Clothes, hair and beard
+
+- **Random GTA Fits:** 125 looks from the top fits on [gtafits.com](https://gtafits.com/), 61 for Jason and 64 for Lucia
+- **Random by style** 🆕: casual, sporty, street, luxury, night out, western, tactical, rock and biker, summer
+- **More random:** mix and match, or anything from the game's clothes
+- **Hair:** 232 hairstyles and 76 colors. Pick a hairstyle before a color
+- **Beard:** 43 beards and 16 colors, only for Jason
+- **My own look:** puts your clothes and hair back
+
+### 🚗 Vehicles
+
+- **Wanted cars** 🆕: spawn the cars Randy, Wyman and Moses ask for
+- **Spawn any vehicle**, sorted by type
+- **Tracker:** a car icon on the map for spawned cars or your own
+- **Care:** repair and clean, flip upright, indestructible, boost keys
 
 <details>
-<summary><b>The full list</b></summary>
+<summary><b>All the wanted cars</b></summary>
 
 <br>
 
-| Menu | Inside |
+| List | Cars |
 |---|---|
-| **Player** | God mode, heal, fill up (Zombix to 5, adrenaline to 3, ammo, armor if you wear body armor, focus), clothes (random GTA fits, mix and match, random from all clothes, 125 outfits to pick), hair and beard (232 hairstyles, 76 hair colors, 43 beards, 16 beard colors), your own look back, never wanted, 0 to 6 stars, no police heat after the stars, super jump, fast run, unlimited stamina, unlimited focus, no ragdoll, invisible |
-| **Money** | $50,000 on every press |
-| **Vehicles** | Spawn any vehicle by type, a tracker on the map for spawned cars or your own, repair and clean, flip, make it indestructible, boost keys |
-| **Weapons** | Everything at once, by type or one by one, and no reload |
-| **Teleport** | To your waypoint, back to where you were, or to story places |
-| **World** | Sun, rain, fog or a hurricane, the time of day, slow motion |
+| **Randy's wish list** (22) | Granforma Zorrusso, Pegassi Vitello, '96 Infernus, Pegassi Tempesta, Gauntlet Hellfire, Coquette D10, Piccia Furia, Ascot Paragon, Bravado Banshee, Grotti Itali RSX, Windsor Drop, Pegassi Toros, Ocelot Jugular, Pfister Growler, Baller ST-D, Benefactor Dubsta, Buckingham Jubilee, Grotti Carbonizzare, Pfister Neon, Ubermacht Cypher, Mamba GT, Truffade Thrax |
+| **Wyman's classics** (5) | '67 Transgressor, '70 Riata, '64 Mamba GT, Reynolds Kit Car, '72 Deviant |
+| **Moses's list** (7) | '82 Canis Crawler, Yosemite 1500, '85 Karin Futo, '95 Annis Hellion, BF '77 Bandito, '74 Declasse Vamos, Western Nightblade |
+
+We haven't tested if the story accepts a spawned car. Keep a save from before you deliver one.
 
 </details>
+
+### 🔫 Weapons, 📍 Teleport and 🌦️ World
+
+- **Weapons:** everything at once, by type or one by one, and no reload
+- **Teleport:** to your waypoint, back to your last spot, or to story places
+- **World:** sun, rain, fog or a hurricane, the time of day, slow motion
 
 ## 🎮 Keys
 
@@ -129,40 +123,19 @@ Delete `ViceHook.dll`, `NeonTrainer.asi` and `NeonTrainer.ini` from `mods`. If y
 
 ## 💵 Where the $50,000 goes
 
-1. **Wallet**, up to the game's $20,000 limit.
-2. **BuckMe checking** gets the rest. Its limit starts at $15,000 and rises with the story.
-3. **Pending** is where the game keeps deposits that are over that limit. They come in as you spend. The trainer can't read this amount, so check it in BuckMe.
+**Wallet** (up to $20,000) → **BuckMe checking** (its limit starts at $15,000 and rises with the story) → **Pending**, where the game keeps the rest until you spend.
 
-If your save has no bank account yet, the rest goes to the stash instead.
+With no bank account yet, the rest goes to the stash. **Remove $50,000** takes from the wallet only, up to what it holds.
 
-**Remove $50,000** takes from the wallet only. The game has no safe way for a trainer to lower the bank, so spend or withdraw it in the game.
+## ✅ What has been tested
 
-## ⚙️ How it works
-
-```mermaid
-flowchart LR
-    A[VODKA<br>Native or Legacy] -->|mods folder| B[ViceHook]
-    B --> C[Neon Trainer]
-    C -->|calls the game's functions| D[Game]
-```
-
-- **VODKA** loads `ViceHook.dll` from its `mods` folder before the game starts.
-- **[ViceHook](https://github.com/0x000NULL/vicehook)** by Ethan Aldrich connects plugins to the game, like ScriptHookV does for GTA V.
-- **Neon Trainer** draws the menu and asks the game to do things. It paints the menu only when something on it changes, to stay light.
-
-## 🚧 Status
-
-Early version. This is what the game's log shows from vodka-continued 1.1.5 with the **Native** renderer:
+Early version, for game build **1.0.2.1**. In the game it has only been tried with vodka-continued 1.1.5 and the **Native** renderer.
 
 | | |
 |---|---|
-| ✅ | The trainer loads and its menu works |
-| ✅ | One press added $50,000: $20,000 to the wallet and $30,000 to the bank |
-| 🟡 | All weapons: the game kept 30 of 96 |
-| ✅ | No police heat cleared the police search (0.1.5) |
-| ✅ | Clothes: random looks and all of Lucia's outfits from 0.1.7 went on, about a second each |
-| 🟡 | The money and weapon results are from 0.1.3 |
-| ⬜ | Everything else passes in ViceHook's simulator, but hasn't been confirmed in the game yet |
+| ✅ Works in the game | The menu, clothes, Add $50,000, No police heat |
+| 🟡 Partly | Give all weapons: the game kept 30 of 96 |
+| ⬜ Not tried in the game yet | **Wanted cars, Random by style**, hair and beard, the newest outfits, Remove $50,000, and the rest. They pass the simulator checks |
 
 **Antivirus warning?** Mods that load into a game can look suspicious to it. The source is here, and you can build it yourself.
 

@@ -20,17 +20,20 @@ PAGES = {
     'Player': [('God mode?', 'Nothing can hurt you'), ('Heal', 'Full health and energy'), ('Fill up>', 'Zombix, adrenaline, ammo, armor'), ('Clothes>', 'Random outfits, or pick one'), ('Hair and beard>', 'Hairstyles, beards and their colors'), ('Never wanted?', 'The police ignore you'),
                ('Wanted level*', 'Pick 0 to 6 stars, then press Enter'), ('No police heat?', 'No search area after the stars'), ('Add $50,000', 'Wallet first, then the bank'), ('Remove $50,000', 'From the wallet only, not the bank'),
                ('Super jump?', 'Jump much higher'), ('Fast run?', 'Run twice as fast'), ('Unlimited stamina?', ''), ('Unlimited focus?', 'Slow time down for as long as you like'), ('No ragdoll?', ''), ('Invisible?', '')],
-    'Clothes': [('Random GTA Fits', 'From the top fits on gtafits.com'), ('Mix and match', 'Top, legs and shoes from all outfits'), ('Random from all clothes', "Anything from the game's clothes"),
+    'Clothes': [('Random GTA Fits', 'From the top fits on gtafits.com'), ('Random by style>', 'Casual, sporty, street, luxury...'), ('Mix and match', 'Top, legs and shoes from all outfits'), ('Random from all clothes', "Anything from the game's clothes"),
                 ('My own look', 'Your clothes and hair as they were'), ("Jason's outfits>", 'Pick one yourself'), ("Lucia's outfits>", 'Pick one yourself')],
     "Lucia's outfits": [(n, by) for n, by in re.findall(r'\{"([^"]+)", "(By [^"]+)", kLucia', open(f'{os.path.dirname(os.path.abspath(__file__))}/../src/outfits.h').read())],
+    'Random by style': [('Casual', 'For every day'), ('Sporty', 'Jerseys, joggers and sneakers'), ('Street', 'Baggy, racing jackets, hoodies'), ('Luxury', 'Suits, silk and heels'), ('Night out', 'For the clubs of Vice City'),
+                        ('Western', 'Cowboy hats and boots'), ('Tactical', 'Body armor, cargos and masks'), ('Rock and biker', 'Leather, denim and boots'), ('Summer', 'Hawaiian shirts and shorts')],
     'Hair and beard': [('Random hair', 'A new hairstyle and color'), ("Jason's hairstyles>", 'Pick one yourself'), ("Lucia's hairstyles>", 'Pick one yourself'), ('Hair color>', 'Pick a hairstyle first'),
                        ('Beard>', 'Only for Jason'), ('Beard color>', 'Pick a beard first'), ('My own look', 'Your clothes and hair as they were')],
     'Fill up': [('Fill everything', 'Health and all of the below'), ('Fill Zombix', 'Up to 5, the most you can carry'), ('Fill adrenaline', 'Up to 3, the most you can carry'),
                 ('Fill ammo', 'For every gun you have'), ('Fill armor', 'Wear body armor first'), ('Fill focus', 'The bar that slows time down')],
     'Weapons': [('Give all weapons', 'Every weapon in the list below'), ('No reload?', 'The clip never runs out')] + [(n + '>', HINT) for n in GROUPS],
-    'Vehicle': [('Spawn vehicle>', 'Every vehicle, by type'), ('Track this car', 'Your car on the map, on or off'), ('Remove all trackers', 'Take all car icons off the map'),
+    'Vehicle': [('Spawn vehicle>', 'Every vehicle, by type'), ('Wanted cars>', "Randy's, Wyman's and Moses's lists"), ('Track this car', 'Your car on the map, on or off'), ('Remove all trackers', 'Take all car icons off the map'),
                 ('Repair and clean', 'Like new, inside and out'), ('Flip upright', 'Back on its wheels'), ('Indestructible vehicle?', 'No dents, no flat tyres'),
                 ('Boost keys (Num 9 / Num 3)?', 'Hold Num 9 to speed up, Num 3 stops')],
+    "Randy's wish list": [(n, HINT) for n in re.findall(r'\{"([^"]+)", "', re.search(r'kRandy\[\] = \{(.*?)\};', open(f'{os.path.dirname(os.path.abspath(__file__))}/../src/neontrainer.cpp', encoding='utf8').read(), re.S)[1])],
     'Spawn vehicle': [('Enter spawned vehicle?', 'Sit in it as soon as it appears'), ('Tracker on spawned cars?', 'A car icon on the map follows it')] + [(f'Cars: {n}>', HINT) for n in
                 ('classic', 'compact', 'convertible', 'coupe', 'custom', 'electric', 'hyper', 'luxury', 'muscle', 'off-road', 'pickup', 'sedan', 'sport', 'sport-classic', 'super', 'suv')] + [('', '')] * 29,
     'Cars: pickup': [(n, HINT) for n in ('Bison', 'Bison 1800', 'Bison 3800', 'Bison 900', 'Bobcatxl', 'Caracara 4x4', 'Contender', 'Crawler', 'Declasse 500', 'Ganado', 'Kamacho', 'Montagnepu', 'Picador', 'Rancher')] + [('', '')] * 9,
@@ -81,8 +84,8 @@ hero = Image.open(shot).convert('RGB').resize((1920, 1080)); m = menu('Player', 
 
 # One picture of each menu, at twice the size, all with the same height
 back = Image.open(shot).convert('RGB').resize((5760, 3240)).crop((0, 0, 1200, 1290))
-for name, state in {'fill': ('Fill up', 0), 'player': ('Player', 6, G, 6), 'vehicle': ('Vehicle', 1, ('Indestructible vehicle',)),
-                    'weapons': ('Weapons', 0, ('No reload',)), 'focus': ('Player', 13, ('God mode', 'Unlimited stamina', 'Unlimited focus'), 0), 'weather': ('Weather', 12), 'clothes': ('Clothes', 0), 'hair': ('Hair and beard', 0), 'outfits': ("Lucia's outfits", 5), 'spawn': ('Spawn vehicle', 2, ('Enter spawned vehicle', 'Tracker on spawned cars')), 'cars': ('Cars: pickup', 5), 'menu': ('Neon Trainer', 0)}.items():
+for name, state in {'fill': ('Fill up', 0), 'player': ('Player', 6, G, 6), 'randy': ("Randy's wish list", 4), 'vehicle': ('Vehicle', 1, ('Indestructible vehicle',)),
+                    'weapons': ('Weapons', 0, ('No reload',)), 'focus': ('Player', 13, ('God mode', 'Unlimited stamina', 'Unlimited focus'), 0), 'weather': ('Weather', 12), 'clothes': ('Clothes', 0), 'hair': ('Hair and beard', 0), 'style': ('Random by style', 3), 'outfits': ("Lucia's outfits", 5), 'spawn': ('Spawn vehicle', 2, ('Enter spawned vehicle', 'Tracker on spawned cars')), 'cars': ('Cars: pickup', 5), 'menu': ('Neon Trainer', 0)}.items():
     im = back.copy(); m = menu(*state, big=True); im.paste(m, (0, 0), m); im.resize((800, 860), Image.LANCZOS).save(f'{out}/example-{name}.jpg', quality=88)
 
 steps = [(None, None, .8), (('Neon Trainer', 0), 'F4', 1.3), (('Player', 0), 'Enter', 1.0), (('Player', 0, G), 'Enter', 1.2)]
