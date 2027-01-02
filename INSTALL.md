@@ -33,6 +33,12 @@ It is the same everywhere: **two files go into your launcher's `mods` folder.**
 > [!NOTE]
 > Only **vodka-continued** with its Native renderer has been tried in the game with this trainer. The others come from the launchers' own files and from [ViceHook's launcher guide](https://github.com/0x000NULL/vicehook/blob/main/docs/wiki/launchers.md). Did it work for you? [Tell us](https://github.com/captainRapipo/NeonHook/issues/new?template=1-feedback.yml) and we'll mark it here.
 
+## Update, in every launcher
+
+1. Close the game.
+2. Copy the new `ViceHook.dll` and `NeonTrainer.asi` to the same folder and choose **Replace**. In WingVIn, only `NeonTrainer.asi`.
+3. Play. Your saves, favorites and switches stay. If you changed the menu key, don't copy the new `NeonTrainer.ini`.
+
 ## F4 does something else?
 
 Darner, Bogdy, Suspect Native and WingVIn use <kbd>F4</kbd> themselves. To give the trainer another key:

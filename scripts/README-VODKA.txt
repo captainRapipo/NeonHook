@@ -8,6 +8,13 @@ INSTALL (VODKA, Native or Legacy)
 
 Not the game folder: VODKA's Native renderer doesn't load mods from there.
 
+ANY OTHER LAUNCHER
+Copy ViceHook.dll and NeonTrainer.asi from "mods" into your launcher's mods folder.
+Every launcher's folder: github.com/captainRapipo/NeonHook/blob/main/INSTALL.md
+
+UPDATE, IN EVERY LAUNCHER
+Close the game, copy the same files to the same place and choose Replace.
+
 F4 DOES NOTHING?
 Open mods\ViceHook.log. If it isn't there, "mods" is in the wrong folder or
 native mods are turned off on the launcher's Mods page.

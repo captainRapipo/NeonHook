@@ -32,14 +32,34 @@ Neon Trainer is a free, open source trainer for GTA VI story mode on PC. It adds
 
 It is the same for VODKA **Native** and **Legacy**. Don't use the game folder: Native doesn't load mods from there.
 
-**Another launcher?** [Open the 3-step guide](INSTALL.md) for larp, VIctory, Suspect, Darner, EngineHook, Nerr, WingVIn, Coroq and more.
+### Every other launcher
+
+The same ZIP works in all of them: copy `ViceHook.dll` and `NeonTrainer.asi` from its `mods` folder into your launcher's folder.
+
+| Launcher | Put the files here | Do this too |
+|---|---|---|
+| **VODKA** (`vodka-continued.exe` or the older `vodka.exe`) | `mods` next to the launcher's `.exe` | Nothing |
+| **larp**, **larp-more-better** | `mods` next to `larp.exe` | Nothing |
+| **VIctory**, **VIctory-NVIDIA**, **foxhound** | `%LOCALAPPDATA%\victory\mods` | Nothing |
+| **VIctory Bogdy** | `mods` next to `victory-amd.exe`, `victory-nvidia.exe` or `victory-intel.exe` | Keep a copy of its own `ViceHook.dll`, then replace it with ours |
+| **Suspect**, Classic and Native | `%LOCALAPPDATA%\Suspect\mods` | In **Mods → Keys and controls**, leave F1 to F4 to your mods |
+| **Darner** | `%LOCALAPPDATA%\darner\mods` | Nothing |
+| **EngineHook** | `mods` next to `enginehook.exe`, not the one inside `data` | Nothing |
+| **Nerr** | `mods` next to `larp.exe` | On its **Mods** page, turn on **Load local DLL and ASI mods** |
+| **WingVIn** | `mods` next to `WingVIn.exe` | Copy **only** `NeonTrainer.asi`, and turn on **VISE** |
+| **Coroq** | Any folder you like | In the **Mods** tab, click **Add a mod…** and pick `ViceHook.dll` from that folder |
+
+A path that starts with `%` goes into the address bar of File Explorer. Only vodka-continued with its Native renderer has been tried in the game; the other folders come from the launchers' own files and ViceHook's guide. F4 taken, or your launcher isn't here? [Open the guide](INSTALL.md).
 
 <details>
 <summary><b>Update to a new version</b></summary>
 
 <br>
 
-Close the game, drag the new ZIP's `mods` folder to the same place and choose **Replace**. Your saves, favorites and switches are not touched. `NeonTrainer.ini` is replaced: set your menu key again if you changed it.
+**VODKA:** close the game, drag the new ZIP's `mods` folder to the same place and choose **Replace**.<br>
+**Every other launcher:** close the game, copy the new `ViceHook.dll` and `NeonTrainer.asi` to the folder in the table above and choose **Replace**. In WingVIn, only `NeonTrainer.asi`.
+
+ Your saves, favorites and switches are not touched. If you changed the menu key, don't copy the new `NeonTrainer.ini`.
 
 </details>
 
