@@ -1,16 +1,27 @@
 <p align="center"><img src="media/banner.png" alt="Neon Trainer: a clean story mode trainer for GTA VI on PC, for VODKA Native and Legacy"></p>
 
 <p align="center">
-  <a href="https://github.com/captainRapipo/NeonHook/releases"><img src="https://img.shields.io/badge/Download-for_VODKA-E8307F?style=for-the-badge" alt="Download"></a>
-  <img src="https://img.shields.io/badge/VODKA-Native_%2B_Legacy-FF7A3D?style=for-the-badge" alt="VODKA Native and Legacy">
-  <img src="https://img.shields.io/badge/Game_build-1.0.2.1-6D3BF0?style=for-the-badge" alt="Game build 1.0.2.1">
-  <img src="https://img.shields.io/badge/Offline-story_mode_only-1A1147?style=for-the-badge" alt="Offline, story mode only">
+  <a href="https://github.com/captainRapipo/NeonHook/releases"><img src="https://img.shields.io/github/v/release/captainRapipo/NeonHook?include_prereleases&style=flat-square&label=release&labelColor=1A1147&color=E8307F" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/game_build-1.0.2.1-6D3BF0?style=flat-square&labelColor=1A1147" alt="Game build 1.0.2.1">
+  <img src="https://img.shields.io/badge/mode-offline_story-6D3BF0?style=flat-square&labelColor=1A1147" alt="Offline story mode only">
+  <img src="https://img.shields.io/badge/status-early_version-6D3BF0?style=flat-square&labelColor=1A1147" alt="Early version">
 </p>
 
-<p align="center"><img src="media/demo.webp" alt="Opening the menu, turning on god mode, setting six stars and adding cash"></p>
-<p align="center"><sub>Preview: the menu drawn over real game footage, in the trainer's own sizes and colours. Not an in-game capture. <a href="media/demo.mp4">Video</a> · <a href="media/menu.jpg">Image</a></sub></p>
+<p align="center">
+  <a href="https://github.com/captainRapipo/NeonHook/releases"><b>Download</b></a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#controls">Controls</a> ·
+  <a href="#test-status">Test status</a> ·
+  <a href="#feedback">Feedback</a>
+</p>
 
-## 🌅 Install
+Neon Trainer is a free, open source trainer for GTA VI story mode on PC. It adds one menu for your character, clothes, vehicles, weapons, teleport and the world. It is built on [ViceHook](https://github.com/0x000NULL/vicehook) by Ethan Aldrich.
+
+<p align="center"><img src="media/demo.webp" alt="Opening the menu, turning on god mode, setting six stars and adding cash"></p>
+<p align="center"><sub>Preview: the menu drawn over real game footage. Not an in-game capture. <a href="media/demo.mp4">Video</a> · <a href="media/menu.jpg">Image</a></sub></p>
+
+## Installation
 
 <p align="center"><img src="media/install.png" alt="1. Open the ZIP. 2. Drag the mods folder into VODKA, next to vodka-continued.exe. 3. Play and press F4 once your save has loaded."></p>
 
@@ -53,44 +64,34 @@ Delete `ViceHook.dll`, `NeonTrainer.asi` and `NeonTrainer.ini` from `mods`. If y
 
 </details>
 
-## 🌴 Features
+## Features
 
-<p align="center"><img src="media/features.png" alt="Player: god mode, fill up, 0 to 6 stars, $50,000 on every press. Style: 125 outfits, 232 hairstyles, 43 beards. Vehicles: the cars Randy, Wyman and Moses want, spawn, track, repair, boost. Weapons, Teleport and World."></p>
+<p align="center"><img src="media/features.png" alt="Player, style, vehicles, weapons, teleport and world"></p>
 
-| Wanted cars 🆕 | Random by style 🆕 | Hair and beard |
-|:---:|:---:|:---:|
-| <img src="media/example-randy.jpg" alt="Randy's wish list, with Gauntlet Hellfire selected" width="270"> | <img src="media/example-style.jpg" alt="Random by style menu with Luxury selected" width="270"> | <img src="media/example-hair.jpg" alt="Hair and beard menu with Random hair selected" width="270"> |
-| **Player** | **Fill up** | **Vehicle** |
-| <img src="media/example-player.jpg" alt="Player menu with god mode on and six stars picked" width="270"> | <img src="media/example-fill.jpg" alt="Fill up menu: everything, Zombix, adrenaline, ammo, armor, focus" width="270"> | <img src="media/example-vehicle.jpg" alt="Vehicle menu with Wanted cars selected" width="270"> |
-
-<p align="center"><sub>Previews drawn in the trainer's own sizes and colours, not in-game captures.</sub></p>
-
-### 🧍 Player
-
-- **Stay alive:** god mode, heal, no ragdoll, invisible
-- **Fill up:** Zombix to 5, adrenaline to 3, ammo, armor and focus, all at once or one by one. Armor needs body armor on
-- **Police:** 0 to 6 stars, never wanted, no search area after the stars
-- **Money:** add or remove $50,000 per press
-- **Movement:** super jump, fast run, unlimited stamina, unlimited focus
-
-### 👕 Clothes, hair and beard
-
-- **Random GTA Fits:** 125 looks from the top fits on [gtafits.com](https://gtafits.com/), 61 for Jason and 64 for Lucia
-- **Random by style** 🆕: casual, sporty, street, luxury, night out, western, tactical, rock and biker, summer
-- **More random:** mix and match, or anything from the game's clothes
-- **Hair:** 232 hairstyles and 76 colors. Pick a hairstyle before a color
-- **Beard:** 43 beards and 16 colors, only for Jason
-- **My own look:** puts your clothes and hair back
-
-### 🚗 Vehicles
-
-- **Wanted cars** 🆕: spawn the cars Randy, Wyman and Moses ask for
-- **Spawn any vehicle**, sorted by type
-- **Tracker:** a car icon on the map for spawned cars or your own
-- **Care:** repair and clean, flip upright, indestructible, boost keys
+| Menu | Feature | Details |
+|---|---|---|
+| **Player** | Protection | God mode, heal, no ragdoll, invisible |
+| | Fill up | Zombix to 5, adrenaline to 3, ammo, armor and focus, all at once or one by one. Armor needs body armor on |
+| | Police | 0 to 6 stars, never wanted, no search area after the stars |
+| | Money | Add or remove $50,000 per press |
+| | Movement | Super jump, fast run, unlimited stamina, unlimited focus |
+| **Player → Clothes** | Random GTA Fits | 125 looks from the top fits on [gtafits.com](https://gtafits.com/): 61 for Jason, 64 for Lucia. You can also pick one |
+| | Random by style | Casual, sporty, street, luxury, night out, western, tactical, rock and biker, summer |
+| | More random | Mix and match, or anything from the game's clothes |
+| **Player → Hair and beard** | Hair | 232 hairstyles and 76 colors. Pick a hairstyle before a color |
+| | Beard | 43 beards and 16 colors, only for Jason |
+| | My own look | Puts your own clothes and hair back |
+| **Vehicle** | Wanted cars | The cars Randy, Wyman and Moses ask for |
+| | Spawn vehicle | Any vehicle, sorted by type |
+| | Tracker | A car icon on the map for spawned cars or your own |
+| | Care and speed | Repair and clean, flip upright, indestructible, boost keys |
+| **Weapons** | Get weapons | Everything at once, by type or one by one |
+| | No reload | The clip never runs out |
+| **Teleport** | Places | Your waypoint, your last spot, story places |
+| **World** | Weather and time | Sun, rain, fog or a hurricane, the time of day, slow motion |
 
 <details>
-<summary><b>All the wanted cars</b></summary>
+<summary><b>The wanted cars</b></summary>
 
 <br>
 
@@ -100,17 +101,34 @@ Delete `ViceHook.dll`, `NeonTrainer.asi` and `NeonTrainer.ini` from `mods`. If y
 | **Wyman's classics** (5) | '67 Transgressor, '70 Riata, '64 Mamba GT, Reynolds Kit Car, '72 Deviant |
 | **Moses's list** (7) | '82 Canis Crawler, Yosemite 1500, '85 Karin Futo, '95 Annis Hellion, BF '77 Bandito, '74 Declasse Vamos, Western Nightblade |
 
-We haven't tested if the story accepts a spawned car. Keep a save from before you deliver one.
+It has not been tested whether the story accepts a spawned car. Keep a save from before you deliver one.
 
 </details>
 
-### 🔫 Weapons, 📍 Teleport and 🌦️ World
+<details>
+<summary><b>How the $50,000 is paid</b></summary>
 
-- **Weapons:** everything at once, by type or one by one, and no reload
-- **Teleport:** to your waypoint, back to your last spot, or to story places
-- **World:** sun, rain, fog or a hurricane, the time of day, slow motion
+<br>
 
-## 🎮 Keys
+1. **Wallet**, up to the game's $20,000 limit.
+2. **BuckMe checking**. Its limit starts at $15,000 and rises with the story.
+3. **Pending**, where the game keeps the rest until you spend.
+
+With no bank account yet, the rest goes to the stash. **Remove $50,000** takes from the wallet only, up to what it holds.
+
+</details>
+
+### Menu previews
+
+| Wanted cars | Random by style | Hair and beard |
+|:---:|:---:|:---:|
+| <img src="media/example-randy.jpg" alt="Randy's wish list, with Gauntlet Hellfire selected" width="270"> | <img src="media/example-style.jpg" alt="Random by style menu with Luxury selected" width="270"> | <img src="media/example-hair.jpg" alt="Hair and beard menu with Random hair selected" width="270"> |
+| **Player** | **Fill up** | **Vehicle** |
+| <img src="media/example-player.jpg" alt="Player menu with god mode on and six stars picked" width="270"> | <img src="media/example-fill.jpg" alt="Fill up menu: everything, Zombix, adrenaline, ammo, armor, focus" width="270"> | <img src="media/example-vehicle.jpg" alt="Vehicle menu with Wanted cars selected" width="270"> |
+
+<p align="center"><sub>Previews drawn in the trainer's own sizes and colours, not in-game captures.</sub></p>
+
+## Controls
 
 | Key | Action |
 |---|---|
@@ -121,23 +139,17 @@ We haven't tested if the story accepts a spawned car. Keep a save from before yo
 | <kbd>Backspace</kbd> or <kbd>Num 0</kbd> | Back |
 | <kbd>Num 9</kbd> <kbd>Num 3</kbd> | Boost or stop the car, once turned on in the menu |
 
-## 💵 Where the $50,000 goes
+## Test status
 
-**Wallet** (up to $20,000) → **BuckMe checking** (its limit starts at $15,000 and rises with the story) → **Pending**, where the game keeps the rest until you spend.
+This is an early version for game build **1.0.2.1**. In the game it has only been tried with vodka-continued 1.1.5 and the **Native** renderer.
 
-With no bank account yet, the rest goes to the stash. **Remove $50,000** takes from the wallet only, up to what it holds.
-
-## ✅ What has been tested
-
-Early version, for game build **1.0.2.1**. In the game it has only been tried with vodka-continued 1.1.5 and the **Native** renderer.
-
-| | |
+| Status | Features |
 |---|---|
-| ✅ Works in the game | The menu, clothes, Add $50,000, No police heat |
-| 🟡 Partly | Give all weapons: the game kept 30 of 96 |
-| ⬜ Not tried in the game yet | **Wanted cars, Random by style**, hair and beard, the newest outfits, Remove $50,000, and the rest. They pass the simulator checks |
+| **Works in the game** | The menu, clothes, Add $50,000, No police heat |
+| **Works in part** | Give all weapons: the game kept 30 of 96 |
+| **Simulator only, not tried in the game yet** | Wanted cars, Random by style, hair and beard, the newest outfits, Remove $50,000, and everything else |
 
-**Antivirus warning?** Mods that load into a game can look suspicious to it. The source is here, and you can build it yourself.
+Some antivirus programs warn about mods that load into a game. The full source is here, and you can build it yourself.
 
 <details>
 <summary><b>Build it yourself</b></summary>
@@ -154,21 +166,22 @@ pwsh -File scripts/build.ps1
 
 </details>
 
-## 💬 Feedback
+## Feedback
 
-Tried it? Tell us what works and what doesn't. It takes a minute and needs a free GitHub account.
+Reports of what works and what doesn't are welcome. They need a free GitHub account.
 
-**[Give feedback](https://github.com/captainRapipo/NeonHook/issues/new?template=1-feedback.yml)** · **[Report a problem](https://github.com/captainRapipo/NeonHook/issues/new?template=2-problem.yml)** · **[Ask or chat](https://github.com/captainRapipo/NeonHook/discussions)**
+- [Give feedback](https://github.com/captainRapipo/NeonHook/issues/new?template=1-feedback.yml)
+- [Report a problem](https://github.com/captainRapipo/NeonHook/issues/new?template=2-problem.yml)
+- [Ask a question](https://github.com/captainRapipo/NeonHook/discussions)
 
-## 💜 Thanks
+## Credits
 
-| | |
+| Project | Used for |
 |---|---|
 | [ViceHook](https://github.com/0x000NULL/vicehook) by Ethan Aldrich | Connects the trainer to the game. Included, MIT |
 | [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and contributors | The list of the game's clothes and hair, the way beards are put on, the way to fill Zombix and adrenaline, and what we know about armor and six stars. MIT |
 | [GTA 6 Fits](https://gtafits.com/) and the people who share outfits there | The outfits. The menu names who made each one |
 | [PortWatch VI](https://portwatch-vi.xyz/) | Follows all the launchers |
-| Everyone who tests it | Tell us what works and what doesn't in [Feedback](#-feedback) |
 
 ---
 
