@@ -75,8 +75,8 @@ page('features.html',f+'</svg>')
 # what is new: three menus from scripts/preview.py
 import base64
 n=start(900)+'<circle cx="1330" cy="90" r="230" fill="url(#sun)" opacity=".5"/><g fill="#0e0726" opacity=".3">'+palm(1500,910,560,-50,1.9)+palm(60,910,420,36,1.5)+'</g>'
-n+='<text x="70" y="108" font-family="Bahnschrift" font-weight="700" font-size="72" fill="url(#t)">New in Neon Trainer 0.1.5</text><text x="70" y="156" font-size="28">For GTA VI story mode on PC</text>'
-for i,(pic,h,l) in enumerate([('fill','Fill up','Zombix, adrenaline, ammo, armor'),('focus','Unlimited focus','Slow time down, no limit'),('vehicle','Car tracker','Your cars on the map')]):
+n+='<text x="70" y="108" font-family="Bahnschrift" font-weight="700" font-size="72" fill="url(#t)">New in Neon Trainer 0.1.9</text><text x="70" y="156" font-size="28">For GTA VI story mode on PC</text>'
+for i,(pic,h,l) in enumerate([('randy','Wanted cars','For Randy, Wyman and Moses'),('style','Random by style','125 outfits in 9 styles'),('hair','Hair and beard','232 hairstyles, 43 beards')]):
     x=70+i*500; data=base64.b64encode((Path(__file__).parent.parent/f'media/example-{pic}.jpg').read_bytes()).decode()
     n+=f'<clipPath id="n{i}"><rect width="460" height="650" rx="20"/></clipPath><g transform="translate({x} 200)" clip-path="url(#n{i})"><rect width="460" height="650" fill="#120a30" fill-opacity=".82"/><image width="460" height="494" href="data:image/jpeg;base64,{data}"/><text x="28" y="558" font-family="Bahnschrift" font-weight="700" font-size="42" fill="url(#t)">{h}</text><text x="28" y="604" font-size="24" fill="#e6d8ff">{l}</text></g>'
 page('whatsnew.html',n+'</g></svg>')
